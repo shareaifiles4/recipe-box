@@ -150,7 +150,8 @@ body.hm #addbtn{display:none}
   #v-home .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px 2px}
   #v-home .filters button{flex:none}
   #v-home .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  #v-home .rc{padding:12px 12px 14px;border-radius:20px;gap:4px}
+  #v-home .rc{padding:12px 12px 14px;border-radius:20px;gap:4px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  #v-home .rc.press{transform:scale(.97)}
   #v-home .rc:hover{transform:none}
   #v-home .rc:active{background:var(--soft)}
   #v-home .rc .dish{height:80px;margin:-2px -2px 6px}
@@ -663,6 +664,10 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 #gotpills button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
 #gotpills button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #gotother{min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;background:var(--card);font-size:16px;width:160px}
+.gtxtrow{display:flex;gap:8px;flex-wrap:wrap}
+button.gaddmore{background:none;color:var(--ink);font-size:16px}
+#gotbox[hidden]{display:none}
+#gottext{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
 #gotpush{min-height:48px;border-radius:14px;border:0;background:var(--soft);font-weight:700}
 .gres{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--soft);text-decoration:none;color:var(--ink)}
 .gres b{font:700 18px Outfit,sans-serif}.gres span{color:var(--mute);font-size:14px}
@@ -695,8 +700,10 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
   <div class="gbody">
     <div id="gotlist"></div>
     <div id="gotopen" style="display:grid;gap:12px">
-      <div class="gnext"><b>Next one?</b><span>Go back to WhatsApp and share the next message or voice note the same way. It lands here. Tap <b>Done</b> when everything is in.</span></div>
-      <label class="gaddmore">+ Add from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
+      <div class="gnext"><b>Next one?</b><span>Go back to WhatsApp and share the next voice note, photo or video the same way. It lands here. For <b>text messages</b>: long-press them in WhatsApp → <b>Copy</b>, then tap <b>Paste copied message</b> below. Tap <b>Done</b> when everything is in.</span></div>
+      <div class="gtxtrow"><button type="button" class="gaddmore" id="gotpaste">📋 Paste copied message</button><button type="button" class="gaddmore" id="gottype">✏️ Type a message</button></div>
+      <div id="gotbox" hidden><textarea id="gottext" rows="4" placeholder="Paste or type the message here"></textarea><div class="gerr" style="justify-content:flex-end;margin-top:8px"><button type="button" class="ghostb" id="gottextx">Cancel</button><button type="button" class="okbtn" id="gottextok">Add message</button></div></div>
+      <label class="gaddmore">📎 Add voice note or photo from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
     <div id="gotwhose"><label>Whose recipe is it? (optional)</label>
       <div id="gotpills"><button type="button" data-w="Ammi">Ammi</button><button type="button" data-w="Nani">Nani</button><button type="button" data-w="Dadi">Dadi</button><button type="button" data-w="Khala">Khala</button><button type="button" data-w="Phuppo">Phuppo</button><input id="gotother" placeholder="Someone else" aria-label="Someone else"></div></div>
     <button type="button" id="gotpush" hidden>🔔 Notify me when it's ready</button>
@@ -729,6 +736,23 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
   <p class="note">Links and text work too: add a second field <code>text</code> (Text) = Shortcut Input. Files over 4 MB (long videos) need the Add button in the app.</p>
   <button type="button" class="okbtn" id="shclose">Done</button>
 </dialog>
+
+<dialog id="cardlg" class="bsheet">
+  <div class="grab"></div>
+  <h3 style="margin:0 4px 8px" id="cardh"></h3>
+  <div id="cardren" hidden style="display:grid;gap:8px;margin:0 4px 10px">
+    <input id="cardname" placeholder="Dish name" aria-label="Dish name" style="min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);color:var(--ink);font-size:16px">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" class="ghostb" id="cardrenx" style="min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:700">Cancel</button><button type="button" class="okbtn" id="cardrenok">Save name</button></div>
+  </div>
+  <div class="acct" id="cardacts">
+    <button type="button" id="cardrename">✏️ Change name</button>
+    <label class="cardph" style="display:flex;align-items:center;gap:10px;min-height:52px;padding:0 12px;border-radius:14px;font-weight:600;font-size:16px;cursor:pointer"><span id="cardphl">📷 Add photo</span><input type="file" id="cardphoto" accept="image/*" hidden></label>
+    <div id="carddels" class="acct"></div>
+  </div>
+  <p class="note" id="cardnote" style="margin:6px 4px 0" hidden></p>
+  <div style="margin-top:12px"><button type="button" class="okbtn" id="cardclose">Close</button></div>
+</dialog>
+<style>#cardren[hidden],#cardacts[hidden]{display:none!important}</style>
 
 <dialog id="moredlg" class="bsheet">
   <div class="grab"></div>

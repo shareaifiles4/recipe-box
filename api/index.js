@@ -10,7 +10,7 @@ import { extractSource } from '../lib/extract.js';
 import { testPush } from '../lib/push.js';
 import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, BATCH_MINUTES } from '../lib/pipeline.js';
 
-export const APP_VERSION = '1.01';
+export const APP_VERSION = '1.02';
 const bg = p => { const safe = p.catch(e => console.error('background job failed:', e)); try { waitUntil(safe); } catch {} return safe; };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -137,6 +137,15 @@ export default async function handler(req, res) {
       const p = await q1('SELECT token FROM people WHERE id=$1', [me.id]);
       const base = process.env.PUBLIC_URL || `https://${req.headers.host}`;
       return send(res, 200, { token: p.token, share_url: `${base}/api/share` });
+    }
+    if (parts[0] === 'dish' && parts[2] === 'rename' && M === 'POST') {
+      const dishId = Number(parts[1]);
+      if (!(await q1('SELECT 1 FROM versions WHERE dish_id=$1 AND added_by=$2', [dishId, me.id]))) throw fail(403, 'Only people who added a version of this dish can rename it.');
+      const body = await readJson(req);
+      const title = String(body.title || '').trim().slice(0, 80);
+      if (!title) throw fail(400, 'Give it a name.');
+      await q('UPDATE dishes SET title=$2, title_roman=COALESCE($3, title_roman), updated_at=now() WHERE id=$1', [dishId, title, body.title_roman != null ? String(body.title_roman).trim().slice(0, 80) || null : null]);
+      return send(res, 200, { ok: true });
     }
     if (parts[0] === 'version' && M === 'POST') return await editVersion(req, res, me, Number(parts[1]), parts[2], parts.slice(3));
     if (parts[0] === 'rebuild' && M === 'POST') { bg(composeVersion(Number(parts[1]))); return send(res, 200, { ok: true }); }

@@ -103,6 +103,41 @@ $('grid').addEventListener('click',async e=>{
   if(h){const d=ST.dishes.find(x=>x.id===+h.dataset.d),cur=favOf(meId(),d.id);
     try{await api('fav',{body:{dish_id:d.id,version_id:cur?null:rankFor(meId(),d.versions)[0]}});await loadState();renderFilters();renderGrid()}catch(err){oops(err)}return}
   const card=e.target.closest('.rc[data-href]');if(card&&!e.target.closest('a'))location.hash=card.dataset.href.slice(1)});
+/* long-press a card: quick actions */
+let cardDish=null,cardVer=null,pressT=null,pressXY=null,pressFired=0;
+const openCard=(dishId,vid)=>{const d=ST.dishes.find(x=>x.id===dishId);if(!d)return;cardDish=d;cardVer=vid||rankFor(meId(),d.versions)[0];
+  const v=d.versions.find(x=>x.id===cardVer),mine=d.versions.filter(x=>x.by===meId());
+  $('cardh').textContent=d.title;$('cardren').hidden=true;$('cardacts').hidden=false;
+  $('cardrename').hidden=!mine.length;
+  $('cardphl').textContent=v?.photo?'📷 Change photo':'📷 Add photo';
+  $('carddels').innerHTML=mine.map(x=>`<button type="button" class="danger" data-cdel="${x.id}">🗑 ${d.versions.length===1?'Delete this recipe':`Delete your version · ${esc(x.label)}`}</button>`).join('');
+  $('cardnote').hidden=!!mine.length;$('cardnote').textContent='Only the people who added this recipe can rename or delete it. You can still change the photo.';
+  if(navigator.vibrate)try{navigator.vibrate(15)}catch(e){}
+  $('cardlg').showModal()};
+const cardOf=e=>e.target.closest('#grid .rc[data-href]');
+const dishOfCard=c=>{const m=c.dataset.href.match(/^#r\/([^/]+)\/(\d+)/);const d=m&&ST.dishes.find(x=>x.slug===decodeURIComponent(m[1]));return d?[d.id,+m[2]]:null};
+$('grid').addEventListener('pointerdown',e=>{const c=cardOf(e);if(!c||e.button>0)return;pressXY=[e.clientX,e.clientY];c.classList.add('press');
+  clearTimeout(pressT);pressT=setTimeout(()=>{c.classList.remove('press');const x=dishOfCard(c);if(x){pressFired=Date.now();openCard(...x)}},500)});
+const pressCancel=()=>{clearTimeout(pressT);document.querySelectorAll('#grid .rc.press').forEach(c=>c.classList.remove('press'))};
+$('grid').addEventListener('pointermove',e=>{if(pressXY&&Math.hypot(e.clientX-pressXY[0],e.clientY-pressXY[1])>10)pressCancel()});
+['pointerup','pointercancel','pointerleave'].forEach(t=>$('grid').addEventListener(t,pressCancel));
+addEventListener('scroll',pressCancel,{passive:true});
+$('grid').addEventListener('contextmenu',e=>{const c=cardOf(e);if(!c)return;e.preventDefault();pressCancel();
+  if(Date.now()-pressFired<1500)return;const x=dishOfCard(c);if(x){pressFired=Date.now();openCard(...x)}});
+$('grid').addEventListener('click',e=>{if(Date.now()-pressFired<800&&cardOf(e)){e.preventDefault();e.stopImmediatePropagation()}},true);
+$('cardclose').addEventListener('click',()=>$('cardlg').close());
+$('cardlg').addEventListener('click',e=>{if(e.target===$('cardlg'))$('cardlg').close()});
+$('cardrename').addEventListener('click',()=>{$('cardacts').hidden=true;$('cardren').hidden=false;$('cardname').value=cardDish.title;$('cardname').focus();$('cardname').select()});
+$('cardrenx').addEventListener('click',()=>{$('cardren').hidden=true;$('cardacts').hidden=false});
+$('cardrenok').addEventListener('click',async()=>{const t=$('cardname').value.trim();if(!t)return $('cardname').focus();
+  try{await api(`dish/${cardDish.id}/rename`,{body:{title:t}});$('cardlg').close();await loadState();renderGrid();toast('Renamed')}catch(err){oops(err)}});
+$('cardname').addEventListener('keydown',e=>{if(e.key==='Enter')$('cardrenok').click()});
+$('cardphoto').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+  $('cardphl').textContent='📷 Saving…';try{await uploadPhoto(cardVer,f);$('cardlg').close();await loadState();renderGrid();toast('Photo saved')}catch(err){oops(err);$('cardphl').textContent='📷 Add photo'}});
+$('carddels').addEventListener('click',async e=>{const b=e.target.closest('[data-cdel]');if(!b)return;
+  if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Tap again to delete for everyone (can’t be undone)';return}
+  try{const r=await api(`version/${b.dataset.cdel}/delete`,{body:{}});$('cardlg').close();await loadState();renderFilters();renderGrid();toast(r.dish_gone?'Recipe deleted':'Your version was deleted')}catch(err){oops(err)}});
+
 $('q').addEventListener('input',()=>{if(location.hash.length>1&&location.hash!=='#home')location.hash='home';else renderGrid()});
 
 /* =================================================================== recipe */
@@ -150,12 +185,15 @@ const renderPhoto=()=>{const v=V();
   $('phby').hidden=!v.photo;$('phby').textContent=v.photo_by?'Photo by '+nameOf(v.photo_by):v.auto_photo?'Auto · from the video':'';
   if(v.photo&&!v.photo_by&&!v.auto_photo)$('phby').hidden=true;
   $('phlbl').textContent=v.photo?'Change':'Add photo'};
-$('phfile').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
-  const url=URL.createObjectURL(f),img=new Image();
+// shrink a photo on the phone (max 1200 px wide, JPEG) and save it as a version's photo
+const uploadPhoto=(vid,f)=>new Promise((ok,bad)=>{const url=URL.createObjectURL(f),img=new Image();
+  img.onerror=()=>{URL.revokeObjectURL(url);bad(new Error('That picture could not be opened. Try a JPG or PNG.'))};
   img.onload=()=>{const w=Math.min(1200,img.naturalWidth),h=Math.round(img.naturalHeight*w/img.naturalWidth),c=document.createElement('canvas');
     c.width=w;c.height=h;c.getContext('2d').drawImage(img,0,0,w,h);URL.revokeObjectURL(url);
-    c.toBlob(async b=>{try{const r=await api('photo/'+cv,{body:b,headers:{'content-type':'image/jpeg'}});const v=V();v.photo=r.photo;v.photo_by=meId();v.auto_photo=false;renderPhoto();loadState().then(()=>{renderGrid()})}catch(err){oops(err)}},'image/jpeg',.85)};
+    c.toBlob(b=>api('photo/'+vid,{body:b,headers:{'content-type':'image/jpeg'}}).then(ok,bad),'image/jpeg',.85)};
   img.src=url});
+$('phfile').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;e.target.value='';
+  try{const r=await uploadPhoto(cv,f);const v=V();v.photo=r.photo;v.photo_by=meId();v.auto_photo=false;renderPhoto();loadState().then(()=>{renderGrid()})}catch(err){oops(err)}});
 
 const renderVSheet=()=>{
   const used=D.versions.filter(v=>isPref(meId(),v.id)).length;
@@ -449,7 +487,7 @@ async function drainInbox(){
 let gotTimer=null,gotId=null;
 const ICON={audio:'🎙️',video:'🎬',image:'🖼️',document:'📄',text:'💬',link:'🔗'};
 const itemTitle=i=>i.kind==='audio'?`Voice note${i.duration?' · '+i.duration:''}`:i.kind==='video'?`Video${i.duration?' · '+i.duration:''}`:i.kind==='image'?'Photo':i.kind==='document'?'PDF':i.kind==='text'?(i.text||'Message'):(i.title||i.url);
-const itemSub=i=>i.status==='error'?`⚠️ ${i.error||"Couldn't read this"}`:i.status==='pending'||i.status==='extracting'?'Reading…':i.kind==='link'?(KIND[linkKind(i.url)]?.n+' · becomes its own version'):i.dish_guess?`Looks like ${i.dish_guess}`:'Ready';
+const itemSub=i=>i.status==='error'?`⚠️ ${i.error||"Couldn't read this"}`:i.status==='pending'||i.status==='extracting'?'Added ✓ · reading it in the background':i.kind==='link'?(KIND[linkKind(i.url)]?.n+' · becomes its own version'):i.dish_guess?`Looks like ${i.dish_guess}`:'Ready';
 const renderGot=b=>{gotLast=b;
   const final=b.status!=='open';
   $('gotsum').textContent=b.status==='open'?(b.items.length?`Collecting ${b.items.length} item${b.items.length>1?'s':''} for ${b.dish_title?'a new version of '+b.dish_title:'one dish'}…`:'Collecting…'):b.status==='finalizing'?'Writing the recipe…':b.status==='done'?'Done!':'Something went wrong';
@@ -506,6 +544,16 @@ $('gotres').addEventListener('click',async e=>{
   if(e.target.closest('[data-gretry]')){try{await api(`batch/${gotId}/retry`,{body:{}});refreshGot()}catch(err){oops(err)}}
   if(e.target.closest('[data-gdis]')){try{await api(`batch/${gotId}/dismiss`,{body:{}});ST=null;location.hash='home'}catch(err){oops(err)}}});
 $('gotdone').addEventListener('click',async()=>{try{await api(`batch/${gotId}/done`,{body:{}});refreshGot()}catch(e){oops(e)}});
+const addGotText=async text=>{text=text.trim();if(!text)return false;
+  try{await uploadAll({text:/^https?:\/\/\S+$/.test(text)?'':text,link:/^https?:\/\/\S+$/.test(text)?text:''},gotId);refreshGot();toast('Message added');return true}catch(e){oops(e);return false}};
+$('gotpaste').addEventListener('click',async()=>{let t='';
+  try{t=await navigator.clipboard.readText()}catch(e){}
+  if(t&&t.trim()){await addGotText(t);return}
+  // no clipboard access (or nothing copied): let them paste by hand
+  $('gotbox').hidden=false;$('gottext').value='';$('gottext').focus();toast('Long-press the box and choose Paste')});
+$('gottype').addEventListener('click',()=>{$('gotbox').hidden=false;$('gottext').focus()});
+$('gottextx').addEventListener('click',()=>{$('gotbox').hidden=true;$('gottext').value=''});
+$('gottextok').addEventListener('click',async()=>{if(await addGotText($('gottext').value)){$('gottext').value='';$('gotbox').hidden=true}});
 $('gotadd').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   try{await uploadAll({files},gotId);refreshGot()}catch(err){oops(err)}});
 
