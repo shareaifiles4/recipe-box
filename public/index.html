@@ -574,6 +574,7 @@ dialog ul{padding-left:20px;margin:10px 0 16px}
   <p class="note" style="margin:6px 0 12px">Your hearts, stars, notes and amounts are saved under your name.</p>
   <div class="acct">
     <button type="button" id="whopush">🔔 Turn on notifications</button>
+    <button type="button" id="whotest">🧪 Send a test notification</button>
     <button type="button" id="whoshort">📲 Set up sharing on iPhone</button>
     <a href="#how" onclick="document.getElementById('whodlg').close()">❓ How adding works</a>
     <a href="/api/logout">↩ Sign out on this device</a>
@@ -641,6 +642,18 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 .gcard i{width:44px;height:44px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-size:20px}
 .gcard b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gcard span{font-size:14px;color:var(--mute)}
+.gcard.ed{grid-template-columns:44px minmax(0,1fr)}
+.gcard .gact{grid-column:1/-1;display:flex;gap:6px;align-items:center;justify-content:flex-end}
+.gcard .gact:empty{display:none}
+.gcard .gact button{width:38px;height:38px;border-radius:10px;border:0;background:var(--soft);color:var(--ink);font-size:16px;display:grid;place-items:center}
+.gcard .gact button:disabled{opacity:.3}
+.gcard .gact [data-grm]{color:#c62d1f}
+.gcard .gact [data-gplay].on{background:var(--hal);color:#1f1a14}
+.gcard i img{width:44px;height:44px;object-fit:cover;border-radius:12px}
+.gcard .gtx{white-space:normal;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:600}
+.gcard.open .gtx{-webkit-line-clamp:unset}
+.gnext{display:grid;gap:4px;background:var(--soft);border-radius:16px;padding:14px 16px;font-size:15px}
+.gnext b{font-size:16px}
 .gcard .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--hal);animation:sp 1s linear infinite}
 #gotlist{display:grid;gap:8px}
 .gaddmore{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px dashed var(--line);font-weight:700;cursor:pointer}
@@ -681,7 +694,9 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
   <div class="ghd"><b id="gotname">Got it</b><span id="gotsum"></span></div>
   <div class="gbody">
     <div id="gotlist"></div>
-    <div id="gotopen"><label class="gaddmore">+ Add more from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
+    <div id="gotopen" style="display:grid;gap:12px">
+      <div class="gnext"><b>Next one?</b><span>Go back to WhatsApp and share the next message or voice note the same way. It lands here. Tap <b>Done</b> when everything is in.</span></div>
+      <label class="gaddmore">+ Add from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
     <div id="gotwhose"><label>Whose recipe is it? (optional)</label>
       <div id="gotpills"><button type="button" data-w="Ammi">Ammi</button><button type="button" data-w="Nani">Nani</button><button type="button" data-w="Dadi">Dadi</button><button type="button" data-w="Khala">Khala</button><button type="button" data-w="Phuppo">Phuppo</button><input id="gotother" placeholder="Someone else" aria-label="Someone else"></div></div>
     <button type="button" id="gotpush" hidden>🔔 Notify me when it's ready</button>
@@ -735,6 +750,15 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
     <button class="okbtn" type="button" id="editsave">Save</button>
   </div>
   <div class="ebody">
+    <h2 style="margin-top:0">What was shared</h2>
+    <p class="note" style="margin:-6px 0 0">The messages, voice notes and photos this recipe is made from, in order.</p>
+    <div id="esrc"></div>
+    <div class="eaddrow">
+      <label class="eadd">+ Voice note or photo<input type="file" id="eaddf" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a" hidden></label>
+      <button type="button" class="eadd" id="eaddm">+ Message</button>
+    </div>
+    <label class="erew" id="erewrow" hidden><input type="checkbox" id="erew" checked><span>Rewrite ingredients and steps from the updated sources <small>(replaces changes you make to them below)</small></span></label>
+    <h2>Recipe</h2>
     <label>Dish name<input id="etitle" placeholder="Chicken Karahi"></label>
     <label>Dish name in Roman Urdu<input id="etitler" placeholder="optional"></label>
     <label>Version name<input id="elabel" placeholder="e.g. Ammi's way"></label>
@@ -757,6 +781,7 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 .ins .ih{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:6px}
 .ins .ih b{color:var(--ink);font-size:15px}
 .ins .ih .chip{margin-left:auto}
+.ins.vnote{padding:8px 10px 8px 14px}.ins.vnote .ih{margin:0}
 .ins .it{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
 .ins.wa{background:light-dark(#fff,#1d2a22);border-color:light-dark(#d9eadf,#2b3d31)}
 .ins .it{color:var(--ink)}
@@ -789,7 +814,23 @@ body.l-both .ins .seg .en{color:var(--mute);font-size:.94em;margin-top:2px}
 .erow button{width:40px;height:40px;border-radius:12px;border:0;background:var(--soft);color:var(--ink);font-size:16px}
 .erow [data-x]{color:#c62d1f}
 .eadd{min-height:48px;border-radius:14px;border:1.5px dashed var(--line);background:none;color:var(--ink);font-weight:700}
-#eings,#esteps{display:grid;gap:8px;counter-reset:st}
+#eings,#esteps,#esrc{display:grid;gap:8px;counter-reset:st}
+.esrc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:grid;gap:8px}
+.esrc .eh{display:flex;align-items:center;gap:8px;min-width:0}
+.esrc .eh b{color:var(--ink);font-size:15px}
+.esrc .eh span{color:var(--mute);font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esrc .eh em{color:#2f7d4a;font-style:normal;font-size:14px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.esrc .eh button,.esrc .eh .ebtn{flex:none;height:36px;min-width:36px;padding:0 10px;border-radius:10px;border:0;background:var(--soft);color:var(--ink);font-weight:700;font-size:14px;display:inline-flex;align-items:center;cursor:pointer}
+.esrc .eh [data-sdel],.esrc .eh [data-ndel]{color:#c62d1f}
+.esrc img{width:72px;height:72px;object-fit:cover;border-radius:10px}
+.esrc.gone{background:none;border-style:dashed;color:var(--mute)}
+.esrc.new{border-color:#9bd1ac}
+.ebody label.eadd,.eadd{display:grid;place-items:center;color:var(--ink);font-size:15px;cursor:pointer}
+.eaddrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ebody label.erew{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px;background:var(--soft);border-radius:14px;padding:12px}
+.ebody label.erew input{width:22px;height:22px;flex:none;accent-color:#1f1a14;margin-top:1px}
+.ebody label.erew[hidden]{display:none}
+.erew small{display:block;color:var(--mute);font-weight:400}
 .gerr{display:flex;gap:10px;flex-wrap:wrap}
 .gerr .ghostb{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:700}
 .rc .xdis{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);font-size:16px}

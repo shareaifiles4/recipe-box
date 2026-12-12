@@ -33,10 +33,10 @@ class AuthError extends Error{}
 const api=async(path,opts={})=>{
   const o={method:opts.method||(opts.body!==undefined?'POST':'GET'),headers:{...(opts.headers||{})},credentials:'same-origin'};
   if(opts.body!==undefined){if(opts.body instanceof FormData||opts.body instanceof Blob)o.body=opts.body;else{o.body=JSON.stringify(opts.body);o.headers['content-type']='application/json'}}
-  const r=await fetch('/api/'+path,o);
+  let r;try{r=await fetch('/api/'+path,o)}catch(e){throw Object.assign(new Error(navigator.onLine===false?'You’re offline. Connect to the internet and try again.':'Couldn’t reach Recipe Box (connection dropped). Try again.'),{network:true})}
   if(r.status===401)throw new AuthError('signed out');
   const j=await r.json().catch(()=>({}));
-  if(!r.ok)throw Object.assign(new Error(j.error||('Error '+r.status)),{status:r.status});
+  if(!r.ok)throw Object.assign(new Error(j.error||({413:'That file is too big to send this way.',504:'The server took too long. Try again.',502:'The server had a problem. Try again.',500:'The server had a problem. Try again.'}[r.status]||'Error '+r.status)),{status:r.status});
   return j};
 
 const loadState=async()=>{
@@ -137,9 +137,9 @@ const srcLabel=s=>{
   return same.length>1?`${base} ${same.indexOf(s)+1}`:base};
 const srcIcon=s=>s.kind==='link'?(KIND[linkKind(s.url)]?.ic||I.web):s.kind==='audio'?I.mic:s.kind==='video'?I.yt:s.kind==='image'||s.kind==='document'?I.cam:I.msg;
 const linkKind=u=>/youtu\.?be/.test(u||'')?'yt':/instagram\.com/.test(u||'')?'ig':/tiktok\.com/.test(u||'')?'tt':'web';
-const chip=r=>{const s=D.sources[r.source_id];if(!s)return'';const t=r.t;
+const chip=r=>{const s=D.sources[r.source_id];if(!s||s.kind==='text')return'';const t=r.t;
   return `<button type="button" class="chip" data-s="${s.id}" data-t="${t??''}">${srcIcon(s)}${esc(srcLabel(s))}${t!=null&&(s.media||s.youtube_id)?` <span class="t">${mmss(t)}</span>`:''}</button>`};
-const stepHTML=s=>`<div class="en">${esc(s.en)}</div><div class="ro">${esc(s.roman)}</div>${s.tip_en?`<div class="tip"><div class="en">${esc(s.tip_en)}</div><div class="ro">${esc(s.tip_roman||'')}</div></div>`:''}<div class="chips">${(s.refs||[]).map(chip).join('')}</div>`;
+const stepHTML=s=>`<div class="en">${esc(s.en)}</div><div class="ro">${esc(s.roman)}</div>${s.tip_en?`<div class="tip"><div class="en">${esc(s.tip_en)}</div><div class="ro">${esc(s.tip_roman||'')}</div></div>`:''}${(c=>c?`<div class="chips">${c}</div>`:'')((s.refs||[]).map(chip).join(''))}`;
 const autoFrame=`<svg viewBox="0 0 320 240" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="240" fill="#7a2a10"/><ellipse cx="160" cy="150" rx="130" ry="58" fill="#1b1b1b"/><ellipse cx="160" cy="140" rx="108" ry="44" fill="#b4411c"/><circle cx="205" cy="128" r="7" fill="#3c8d4f"/><circle cx="140" cy="155" r="6" fill="#3c8d4f"/></svg>`;
 
 const loadDish=async slug=>{D=await api('dish/'+encodeURIComponent(slug));return D};
@@ -200,10 +200,7 @@ const renderRecipe=()=>{
     let h='';
     if(s.kind==='text'){total+=msgs.length;h=msgs.map(m=>`<div class="ins wa"><div class="ih"><b>Message ${m.n}</b>${m.who?`<span>${esc(m.who)}</span>`:''}${m.time?`<span>· ${esc(m.time)}</span>`:''}</div><div class="it">${esc(m.text)}</div></div>`).join('')}
     else{total++;const lbl=esc(srcLabel(s));
-      if(s.media||s.youtube_id){const segs=s.segments||[];
-        h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.seconds?`<span>${mmss(s.seconds)}</span>`:''}<button type="button" class="chip" data-s="${s.id}" data-t="0">▶ Play</button></div>`+
-          (segs.length?segs.map(([t,o,en])=>`<div class="seg"><button type="button" class="chip" data-s="${s.id}" data-t="${t}" aria-label="Play from ${mmss(t)}">${mmss(t)}</button><div><div class="ro">${esc(o||'')}</div><div class="en">${esc(en||'')}</div></div></div>`).join('')
-            :`<div class="it note">${s.text?esc(s.text):'No words in this one.'}</div>`)+'</div>'}
+      if(s.media||s.youtube_id)h=`<div class="ins vnote"><div class="ih"><b>${lbl}</b>${s.seconds?`<span>${mmss(s.seconds)}</span>`:''}<button type="button" class="chip" data-s="${s.id}" data-t="0">▶ Play</button></div></div>`;
       else if(s.kind==='image')h=`<div class="ins"><div class="ih"><b>${lbl}</b></div>${s.img?`<img src="${esc(s.img)}" alt="" loading="lazy">`:''}${s.read_en||s.read_roman?`<div class="it" style="margin-top:8px"><div class="en">${esc(s.read_en||'')}</div><div class="ro">${esc(s.read_roman||'')}</div></div>`:''}</div>`;
       else if(s.kind==='document')h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.name?`<span>${esc(s.name)}</span>`:''}</div><div class="it"><div class="en">${esc(s.read_en||'')}</div><div class="ro">${esc(s.read_roman||'')}</div></div></div>`;
       else h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.title?`<span>${esc(s.title)}</span>`:''}</div>${s.text?`<div class="it">${esc(s.text)}</div>`:''}${s.url?`<div style="margin-top:6px"><a href="${esc(s.url)}" target="_blank" rel="noopener">${EXT} Open the original</a></div>`:''}</div>`}
@@ -263,7 +260,43 @@ const qtyOf=x=>[x.qty,x.unit].filter(Boolean).join(' ');
 const ingRow=(x,i)=>`<div class="erow" data-i="${i}"><input class="eq" value="${esc(qtyOf(x))}" placeholder="Amount, e.g. 2 tbsp" aria-label="Amount"><div class="en2"><input class="een" value="${esc(x.name_en||'')}" placeholder="Ingredient (English)" aria-label="Ingredient in English"><input class="ero" value="${esc(x.name_roman||'')}" placeholder="Roman Urdu" aria-label="Ingredient in Roman Urdu"></div><button type="button" data-x aria-label="Remove ingredient">✕</button></div>`;
 const stepRow=(st,i)=>`<div class="erow st" data-i="${i}"><b class="enum"></b><div class="en2"><textarea class="een" rows="2" placeholder="Step in English" aria-label="Step in English">${esc(st.en||'')}</textarea><textarea class="ero" rows="2" placeholder="Roman Urdu" aria-label="Step in Roman Urdu">${esc(st.roman||'')}</textarea></div><div class="emv"><button type="button" data-up aria-label="Move up">↑</button><button type="button" data-down aria-label="Move down">↓</button><button type="button" data-x aria-label="Remove step">✕</button></div></div>`;
 const numberSteps=()=>$('esteps').querySelectorAll('.enum').forEach((b,i)=>b.textContent=i+1);
+// ---- "What was shared" in the edit screen
+let ESRC=[],ENEW=[];
+const FILEACC='audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a';
+const srcChanged=()=>ESRC.some(r=>r.del||r.rep||(r.s.kind==='text'&&r.text!==r.s.text))||ENEW.some(n=>n.file||n.text.trim());
+const renderESrc=()=>{
+  $('esrc').innerHTML=ESRC.map((r,i)=>{const s=r.s,lbl=esc(srcLabel(s));
+    if(r.del)return `<div class="esrc gone" data-i="${i}"><div class="eh"><span><b>${lbl}</b> will be removed</span><button type="button" data-sundo>Undo</button></div></div>`;
+    if(s.kind==='text')return `<div class="esrc" data-i="${i}"><div class="eh"><b>${lbl}</b><span></span><button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div><textarea data-stext rows="4">${esc(r.text)}</textarea></div>`;
+    const info=s.seconds?mmss(s.seconds):s.title||s.name||s.url||'';
+    const canRep=s.kind!=='link';
+    return `<div class="esrc" data-i="${i}"><div class="eh">${srcIcon(s)}<b>${lbl}</b>${r.rep?`<em>→ ${esc(r.rep.name||'new file')}</em>`:`<span>${esc(info)}</span>`}${canRep?`<label class="ebtn">${r.rep?'Change':'Replace'}<input type="file" data-srep accept="${FILEACC}" hidden></label>`:''}<button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div>${s.img&&!r.rep?`<img src="${esc(s.img)}" alt="">`:''}</div>`}).join('')+
+  ENEW.map((n,j)=>n.file?`<div class="esrc new" data-n="${j}"><div class="eh"><b>New</b><em>${esc(n.file.name||'file')}</em><button type="button" data-ndel aria-label="Remove">✕</button></div></div>`
+    :`<div class="esrc new" data-n="${j}"><div class="eh"><b>New message</b><span></span><button type="button" data-ndel aria-label="Remove">✕</button></div><textarea data-ntext rows="3" placeholder="Paste or type the message">${esc(n.text)}</textarea></div>`).join('')||'<p class="note">Nothing here yet.</p>';
+  $('erewrow').hidden=!srcChanged()};
+$('esrc').addEventListener('input',e=>{const r=e.target.closest('[data-i]'),n=e.target.closest('[data-n]');
+  if(e.target.matches('[data-stext]')&&r)ESRC[+r.dataset.i].text=e.target.value;
+  if(e.target.matches('[data-ntext]')&&n)ENEW[+n.dataset.n].text=e.target.value;
+  $('erewrow').hidden=!srcChanged()});
+$('esrc').addEventListener('change',e=>{if(!e.target.matches('[data-srep]'))return;const r=e.target.closest('[data-i]');const f=e.target.files[0];if(f){ESRC[+r.dataset.i].rep=f;renderESrc()}});
+$('esrc').addEventListener('click',e=>{const r=e.target.closest('[data-i]'),n=e.target.closest('[data-n]');
+  if(e.target.closest('[data-sdel]')&&r){ESRC[+r.dataset.i].del=true;renderESrc()}
+  else if(e.target.closest('[data-sundo]')&&r){ESRC[+r.dataset.i].del=false;renderESrc()}
+  else if(e.target.closest('[data-ndel]')&&n){ENEW.splice(+n.dataset.n,1);renderESrc()}});
+$('eaddf').addEventListener('change',e=>{for(const f of e.target.files)ENEW.push({file:f,text:''});e.target.value='';renderESrc()});
+$('eaddm').addEventListener('click',()=>{ENEW.push({file:null,text:''});renderESrc();$('esrc').querySelector('.esrc.new:last-child textarea')?.focus()});
+const addToVersion=async(vid,{files=[],texts=[]},position=null)=>{const errs=[];
+  if(texts.length){const r=await api(`version/${vid}/add`,{body:{position,items:texts.map(text=>({kind:'text',text}))}});errs.push(...(r.errors||[]))}
+  for(const f of files){let r;
+    if(f.size<=SMALL){const fd=new FormData();if(position)fd.append('position',position);fd.append('media',f,f.name||'file');r=await api(`version/${vid}/add`,{body:fd})}
+    else{const u=await api('upload-url',{body:{mime:f.type,name:f.name}});
+      const p=await fetch(u.url,{method:'PUT',body:f,headers:{'content-type':u.mime}});if(!p.ok)throw new Error('Upload failed ('+p.status+')');
+      r=await api(`version/${vid}/add`,{body:{position,items:[{kind:'file',key:u.key,mime:u.mime,name:f.name}]}})}
+    errs.push(...(r.errors||[]))}
+  return errs};
+
 $('moreedit').addEventListener('click',()=>{const v=V(),data=v.data||{};$('moredlg').close();
+  ESRC=instrOf(v.id).items.map(({s})=>({s,text:s.text||'',del:false,rep:null}));ENEW=[];renderESrc();
   EI=data.ingredients||[];ES=data.steps||[];
   $('etitle').value=D.dish.title||'';$('etitler').value=D.dish.title_roman||'';$('elabel').value=v.label||'';
   $('eings').innerHTML=EI.map(ingRow).join('');$('esteps').innerHTML=ES.map(stepRow).join('');numberSteps();
@@ -282,10 +315,22 @@ $('editsave').addEventListener('click',async()=>{
     if(step){o.en=en;o.roman=ro}else{o.name_en=en;o.name_roman=ro;const q=r.querySelector('.eq').value.trim();if(q!==qtyOf(o)){o.qty=q;o.unit=''}}
     return o});
   if(!$('etitle').value.trim()){$('etitle').focus();return toast('Give the dish a name')}
-  const btn=$('editsave');btn.disabled=true;btn.textContent='Saving…';
-  try{await api(`version/${cv}`,{body:{dish_title:$('etitle').value,dish_title_roman:$('etitler').value,label:$('elabel').value,
+  const changed=srcChanged(),left=ESRC.filter(r=>!r.del).length+ENEW.filter(n=>n.file||n.text.trim()).length;
+  if(changed&&!left)return toast('Keep at least one message or voice note, or delete the version from the ⋮ menu.');
+  const btn=$('editsave'),vid=cv;btn.disabled=true;btn.textContent='Saving…';let errs=[];
+  try{await api(`version/${vid}`,{body:{dish_title:$('etitle').value,dish_title_roman:$('etitler').value,label:$('elabel').value,
       ingredients:rows($('eings'),EI,false),steps:rows($('esteps'),ES,true)}});
-    $('editdlg').close();await reloadDish();toast('Saved')}catch(e){oops(e)}finally{btn.disabled=false;btn.textContent='Save'}});
+    if(changed){
+      for(const r of ESRC){
+        if(r.del||r.rep)await api(`version/${vid}/source/${r.s.id}/delete`,{body:{}});
+        else if(r.s.kind==='text'&&r.text!==r.s.text)await api(`version/${vid}/source/${r.s.id}`,{body:{text:r.text}})}
+      if(ESRC.some(r=>r.rep&&!r.del)||ENEW.some(n=>n.file))btn.textContent='Reading…';
+      for(const r of ESRC)if(r.rep&&!r.del)errs.push(...await addToVersion(vid,{files:[r.rep]},r.s.position||null));
+      for(const n of ENEW){if(n.file)errs.push(...await addToVersion(vid,{files:[n.file]}));else if(n.text.trim())errs.push(...await addToVersion(vid,{texts:[n.text.trim()]}))}
+      if($('erew').checked){btn.textContent='Rewriting…';await api(`version/${vid}/rebuild`,{body:{}})}}
+    $('editdlg').close();await reloadDish();toast(errs.length?`Saved, but couldn't read: ${errs[0]}`:'Saved')}
+  catch(e){oops(e);if(changed){$('editdlg').close();reloadDish().catch(()=>{})}}
+  finally{btn.disabled=false;btn.textContent='Save'}});
 
 /* language */
 const setLang=l=>{document.body.classList.remove('l-en','l-ro','l-both');document.body.classList.add('l-'+l);
@@ -380,7 +425,7 @@ async function uploadAll({files=[],link='',text=''},batchId,dishId=null){
   for(const f of files){
     if(f.size<=SMALL){const fd=new FormData();if(bid)fd.append('batch_id',bid);if(dishId)fd.append('dish_id',dishId);fd.append('media',f,f.name||'file');bid=(await api('share',{body:fd})).batch_id}
     else{const u=await api('upload-url',{body:{mime:f.type,name:f.name}});
-      const r=await fetch(u.url,{method:'PUT',body:f,headers:{'content-type':u.mime}});if(!r.ok)throw new Error('Upload failed ('+r.status+')');
+      let r;try{r=await fetch(u.url,{method:'PUT',body:f,headers:{'content-type':u.mime}})}catch(e){throw new Error('The upload of '+(f.name||'a file')+' was blocked or the connection dropped. Try again.')}if(!r.ok)throw new Error('Upload failed ('+r.status+')');
       bid=(await api('share',{body:{batch_id:bid,dish_id:dishId,items:[{kind:'file',key:u.key,mime:u.mime,name:f.name}]}})).batch_id}}
   return bid}
 
@@ -393,38 +438,71 @@ async function drainInbox(){
     if(k.url.endsWith('/inbox/meta'))meta=await r.json();
     else{const b=await r.blob();files.push(new File([b],decodeURIComponent(r.headers.get('x-name')||'shared'),{type:b.type}))}}
   const link=[meta.url,meta.text,meta.title].filter(Boolean).join('\n');
-  const bid=await uploadAll({files,link:/https?:\/\//.test(link)?link:'',text:/https?:\/\//.test(link)?'':(meta.text||'')},store.get('rb-open-batch',null));
-  for(const k of keys)await c.delete(k);
+  let bid=store.get('rb-open-batch',null);
+  // one at a time, each removed from the inbox once it's sent, so a dropped connection loses nothing and repeats nothing
+  const metaKey=keys.find(k=>k.url.endsWith('/inbox/meta'));
+  if(metaKey&&(link||meta.text)){bid=await uploadAll({link:/https?:\/\//.test(link)?link:'',text:/https?:\/\//.test(link)?'':(meta.text||'')},bid);store.set('rb-open-batch',bid);await c.delete(metaKey)}
+  const fileKeys=keys.filter(k=>!k.url.endsWith('/inbox/meta'));
+  for(let i=0;i<fileKeys.length;i++){bid=await uploadAll({files:[files[i]]},bid);store.set('rb-open-batch',bid);await c.delete(fileKeys[i])}
   return bid}
 
 let gotTimer=null,gotId=null;
 const ICON={audio:'🎙️',video:'🎬',image:'🖼️',document:'📄',text:'💬',link:'🔗'};
 const itemTitle=i=>i.kind==='audio'?`Voice note${i.duration?' · '+i.duration:''}`:i.kind==='video'?`Video${i.duration?' · '+i.duration:''}`:i.kind==='image'?'Photo':i.kind==='document'?'PDF':i.kind==='text'?(i.text||'Message'):(i.title||i.url);
 const itemSub=i=>i.status==='error'?`⚠️ ${i.error||"Couldn't read this"}`:i.status==='pending'||i.status==='extracting'?'Reading…':i.kind==='link'?(KIND[linkKind(i.url)]?.n+' · becomes its own version'):i.dish_guess?`Looks like ${i.dish_guess}`:'Ready';
-const renderGot=b=>{
+const renderGot=b=>{gotLast=b;
   const final=b.status!=='open';
   $('gotsum').textContent=b.status==='open'?(b.items.length?`Collecting ${b.items.length} item${b.items.length>1?'s':''} for ${b.dish_title?'a new version of '+b.dish_title:'one dish'}…`:'Collecting…'):b.status==='finalizing'?'Writing the recipe…':b.status==='done'?'Done!':'Something went wrong';
-  $('gotlist').innerHTML=b.items.map(i=>`<div class="gcard"><i>${ICON[i.kind]||'•'}</i><div><b>${esc(itemTitle(i))}</b><span>${esc(itemSub(i))}</span></div>${i.status==='pending'||i.status==='extracting'?'<span class="spin"></span>':''}</div>`).join('');
+  const ed=b.status==='open'||b.status==='error',n=b.items.length;
+  $('gotlist').innerHTML=b.items.map((i,k)=>{const busy=i.status==='pending'||i.status==='extracting',canPlay=i.media&&(i.kind==='audio'||i.kind==='video');
+    const ic=i.kind==='image'&&i.media?`<img src="${esc(i.media)}" alt="">`:(ICON[i.kind]||'•');
+    const title=i.kind==='text'?`<b class="gtx">${esc(i.text||'Message')}</b>`:`<b>${esc(itemTitle(i))}</b>`;
+    const acts=(canPlay?`<button type="button" data-gplay="${i.id}" class="${gotPlaying===i.id&&!gotAud.paused?'on':''}" aria-label="Listen">${gotPlaying===i.id&&!gotAud.paused?'❚❚':'▶'}</button>`:'')+
+      (ed?`<button type="button" data-gup="${k}" ${k===0?'disabled':''} aria-label="Move up">↑</button><button type="button" data-gdown="${k}" ${k===n-1?'disabled':''} aria-label="Move down">↓</button><button type="button" data-grm="${i.id}" aria-label="Remove">✕</button>`:'');
+    return `<div class="gcard ed${gotOpenTxt.has(i.id)?' open':''}" data-id="${i.id}"><i>${ic}</i><div>${title}<span>${esc(itemSub(i))}</span></div><div class="gact">${busy?'<span class="spin"></span>':''}${acts}</div></div>`}).join('');
+  gotItems=b.items;
   $('gotopen').hidden=b.status!=='open';$('gotwhose').hidden=b.status!=='open'||!b.items.some(i=>i.kind!=='link');
   document.querySelectorAll('#gotpills [data-w]').forEach(p=>p.classList.toggle('on',p.dataset.w===(b.whose||'')));
   if(b.whose&&![...document.querySelectorAll('#gotpills [data-w]')].some(p=>p.dataset.w===b.whose))$('gotother').value=b.whose;
-  $('gotleft').textContent=b.status==='open'?(b.seconds_left>0?`Share more in the next ${mmss(b.seconds_left)} and it joins this dish.`:'Finishing up…'):'';
+  $('gotleft').textContent='';
   $('gotres').innerHTML=b.status==='done'?[...(b.result?.versions||[]).map(v=>`<a class="gres" href="#r/${esc(v.slug)}/${v.id}"><b>${esc(v.title)}</b><span>${v.new_dish?'New recipe':'New version'} · ${esc(v.label)}</span></a>`),
       ...(b.result?.duplicates||[]).map(v=>`<div class="gres"><b>${esc(v.title)}</b><span>Already in Recipe Box, saved to your list</span></div>`),
       b.result?.skipped?`<p class="note">Skipped ${b.result.skipped} item(s) that didn't look like cooking.</p>`:''].join('')||'<p class="note">Nothing in there looked like a recipe.</p>'
-    :b.status==='error'?`<p class="note">Something went wrong while writing the recipe. You can try again, or remove this.</p><div class="gerr"><button type="button" class="okbtn" data-gretry>Try again</button><button type="button" class="ghostb" data-gdis>Remove this</button></div><p class="note" style="font-size:13px">${esc(b.error||'')}</p>`:'';
+    :b.status==='error'?`<div class="gnext" style="background:light-dark(#fdecea,#3a1d1a)"><b>⚠️ ${esc(b.error||'Something went wrong.')}</b><span>Nothing is lost. Fix it above if needed (remove an item that won’t work), then try again.</span></div><div class="gerr"><button type="button" class="okbtn" data-gretry>Try again</button><button type="button" class="ghostb" data-gdis>Remove all of this</button></div>`:'';
   $('gotdone').hidden=b.status!=='open';$('gothome').hidden=b.status==='open'||b.status==='finalizing';
   store.set('rb-open-batch',b.status==='open'?b.id:null);
   clearTimeout(gotTimer);if(!$('v-got').hidden&&(b.status==='open'||b.status==='finalizing'||b.items.some(i=>i.status==='pending'||i.status==='extracting')))gotTimer=setTimeout(()=>refreshGot(),2500)};
+// listen / reorder / remove on the Got it screen
+const gotAud=new Audio();let gotPlaying=null,gotItems=[];const gotOpenTxt=new Set();
+const gotRedraw=()=>{if(gotLast)renderGot(gotLast)};
+gotAud.addEventListener('ended',()=>{gotPlaying=null;gotRedraw()});gotAud.addEventListener('pause',gotRedraw);gotAud.addEventListener('play',gotRedraw);
+gotAud.addEventListener('error',()=>{if(gotPlaying){gotPlaying=null;toast("Couldn't play that recording here.");gotRedraw()}});
+$('gotlist').addEventListener('click',async e=>{const btn=e.target.closest('button');
+  if(!btn){const c=e.target.closest('.gcard');if(c&&c.querySelector('.gtx')){const id=+c.dataset.id;gotOpenTxt.has(id)?gotOpenTxt.delete(id):gotOpenTxt.add(id);c.classList.toggle('open')}return}
+  if(btn.dataset.gplay){const id=+btn.dataset.gplay,it=gotItems.find(x=>x.id===id);
+    if(gotPlaying===id){gotAud.paused?gotAud.play().catch(()=>{}):gotAud.pause();return}
+    gotPlaying=id;gotAud.src=it.media;gotAud.play().catch(()=>{});return}
+  const ids=gotItems.map(x=>x.id);
+  try{
+    if(btn.dataset.gup||btn.dataset.gdown){const k=+(btn.dataset.gup??btn.dataset.gdown),j=btn.dataset.gup?k-1:k+1;
+      [ids[k],ids[j]]=[ids[j],ids[k]];renderGot(await api(`batch/${gotId}/order`,{body:{ids}}))}
+    else if(btn.dataset.grm){const id=+btn.dataset.grm;if(gotPlaying===id){gotAud.pause();gotPlaying=null}
+      renderGot(await api(`batch/${gotId}/remove`,{body:{source_id:id}}))}}catch(err){oops(err)}});
+let gotLast=null;
 const refreshGot=async()=>{if(!gotId)return;try{renderGot(await api('batch/'+gotId))}catch(e){oops(e)}};
 const openGot=async id=>{
   $('gotname').textContent=`Got it, ${ST.me.name}`;$('gotlist').innerHTML='';$('gotres').innerHTML='';
-  if(!id){$('gotsum').textContent='Uploading…';try{const bid=await drainInbox();if(bid){location.replace('#got/'+bid);return}$('gotsum').textContent='Nothing was shared.'}catch(e){oops(e);$('gotsum').textContent=e.message}return}
+  if(!id){$('gotsum').textContent='Uploading…';$('gotdone').hidden=true;$('gotopen').hidden=true;$('gotwhose').hidden=true;
+    try{const bid=await drainInbox();if(bid){location.replace('#got/'+bid);return}$('gotsum').textContent='Nothing was shared.'}
+    catch(e){if(e instanceof AuthError){location.hash='login';return}console.error(e);$('gotsum').textContent='Couldn’t send it yet';
+      $('gotres').innerHTML=`<p class="note">${esc(e.message)}</p><p class="note">What you shared is kept on this phone until it goes through.</p><div class="gerr"><button type="button" class="okbtn" data-inboxretry>Try again</button></div>`}
+    return}
   gotId=id;refreshGot();pushOffer()};
 $('gotpills').addEventListener('click',async e=>{const p=e.target.closest('[data-w]');if(!p)return;const w=p.classList.contains('on')?'':p.dataset.w;
   try{renderGot(await api('batch/'+gotId,{body:{whose:w}}))}catch(err){oops(err)}});
 $('gotother').addEventListener('change',async()=>{try{renderGot(await api('batch/'+gotId,{body:{whose:$('gotother').value}}))}catch(err){oops(err)}});
 $('gotres').addEventListener('click',async e=>{
+  if(e.target.closest('[data-inboxretry]')){openGot(null);return}
   if(e.target.closest('[data-gretry]')){try{await api(`batch/${gotId}/retry`,{body:{}});refreshGot()}catch(err){oops(err)}}
   if(e.target.closest('[data-gdis]')){try{await api(`batch/${gotId}/dismiss`,{body:{}});ST=null;location.hash='home'}catch(err){oops(err)}}});
 $('gotdone').addEventListener('click',async()=>{try{await api(`batch/${gotId}/done`,{body:{}});refreshGot()}catch(e){oops(e)}});
@@ -467,6 +545,8 @@ const renderWho=()=>{$('whobtn').innerHTML=`${av(ST.me.name)}${esc(ST.me.name)}`
   $('whopush').hidden=!(pushSupported()&&Notification.permission!=='granted')};
 $('whobtn').addEventListener('click',()=>{renderWho();$('whodlg').showModal()});
 $('whopush').addEventListener('click',()=>enablePush().catch(oops));
+$('whotest').addEventListener('click',async()=>{try{const r=await api('push/test',{body:{}});
+  toast(r.ok?`Sent to ${r.sent} device${r.sent>1?'s':''}. It should pop up in a few seconds.`:(r.reason||`Couldn't send: ${(r.errors||[])[0]||'unknown error'}`))}catch(e){oops(e)}});
 $('whoclose').addEventListener('click',()=>$('whodlg').close());
 $('whoshort').addEventListener('click',async()=>{try{const r=await api('me/shortcut');$('shkey').value=r.token;$('shurl').value=r.share_url;$('whodlg').close();$('shdlg').showModal()}catch(e){oops(e)}});
 $('shclose').addEventListener('click',()=>$('shdlg').close());
@@ -548,7 +628,7 @@ let lastView=null;
 const showView=v=>{
   [['home','v-home'],['recipe','recipe'],['how','v-how'],['got','v-got'],['login','v-login']].forEach(([k,id])=>$(id).hidden=k!==v);
   const b=document.body.classList;b.toggle('rv',v==='recipe');b.toggle('hm',v==='home');b.toggle('hw',v==='how');b.toggle('gv',v==='got'||v==='login');
-  if(v!=='how')clearTimeout(wtimer);if(v!=='got')clearTimeout(gotTimer);
+  if(v!=='how')clearTimeout(wtimer);if(v!=='got'){clearTimeout(gotTimer);gotAud.pause();gotPlaying=null}
   if(v!=='recipe'){aud.pause();$('player').hidden=true}
   if(lastView!==v&&v==='recipe')D=null;lastView=v};
 const route=async()=>{const h=decodeURIComponent(location.hash.slice(1))||'home';

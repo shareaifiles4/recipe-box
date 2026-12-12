@@ -6,6 +6,8 @@ import { q, q1 } from '../lib/db.js';
 import { personFromRequest, sessionCookie } from '../lib/auth.js';
 import { send, redirect, readJson, readRaw, readMultipart, guessMime, kindForMime, extFor, splitShared } from '../lib/http.js';
 import { putObject, signedGetUrl, signedPutUrl, deleteObject } from '../lib/storage.js';
+import { extractSource } from '../lib/extract.js';
+import { testPush } from '../lib/push.js';
 import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, BATCH_MINUTES } from '../lib/pipeline.js';
 
 export const APP_VERSION = '1.01';
@@ -55,6 +57,19 @@ export default async function handler(req, res) {
       if (!b) throw fail(404, 'Not found');
       if (M === 'GET') return send(res, 200, await batchView(b));
       if (parts[2] === 'done' && M === 'POST') { bg(finalizeBatch(id)); return send(res, 200, { ok: true }); }
+      if ((parts[2] === 'order' || parts[2] === 'remove') && M === 'POST') {
+        if (b.status !== 'open' && b.status !== 'error') throw fail(409, 'This one is already being written.');
+        const body = await readJson(req);
+        if (parts[2] === 'order') {
+          const ids = (body.ids || []).map(Number).filter(Number.isFinite);
+          for (let i = 0; i < ids.length; i++) await q('UPDATE sources SET position=$3 WHERE id=$1 AND batch_id=$2', [ids[i], id, i + 1]);
+        } else {
+          const s = await q1('DELETE FROM sources WHERE id=$1 AND batch_id=$2 RETURNING media_key', [Number(body.source_id), id]);
+          if (s?.media_key) bg(deleteObject(s.media_key).catch(() => {}));
+        }
+        await q('UPDATE batches SET updated_at=now() WHERE id=$1', [id]);
+        return send(res, 200, await batchView(await q1('SELECT * FROM batches WHERE id=$1', [id])));
+      }
       if (parts[2] === 'retry' && M === 'POST') {
         if (b.status !== 'error') throw fail(409, 'Nothing to try again.');
         await q(`UPDATE sources SET status='pending', error=NULL WHERE batch_id=$1 AND status IN ('error','extracting')`, [id]);
@@ -123,8 +138,9 @@ export default async function handler(req, res) {
       const base = process.env.PUBLIC_URL || `https://${req.headers.host}`;
       return send(res, 200, { token: p.token, share_url: `${base}/api/share` });
     }
-    if (parts[0] === 'version' && M === 'POST') return await editVersion(req, res, me, Number(parts[1]), parts[2]);
+    if (parts[0] === 'version' && M === 'POST') return await editVersion(req, res, me, Number(parts[1]), parts[2], parts.slice(3));
     if (parts[0] === 'rebuild' && M === 'POST') { bg(composeVersion(Number(parts[1]))); return send(res, 200, { ok: true }); }
+    if (route === 'push/test' && M === 'POST') return send(res, 200, await testPush(me.id));
     if (route === 'push/subscribe' && M === 'POST') {
       const { sub } = await readJson(req);
       if (!sub?.endpoint) throw fail(400, 'Bad subscription');
@@ -140,15 +156,14 @@ export default async function handler(req, res) {
 
 // ------------------------------------------------------------------ handlers
 
-async function share(req, res, me, fromShareTarget) {
-  const items = [];
-  let batchId = null, dishId = null;
+// Voice notes, photos, links and text, sent as a form (small files) or as JSON (big files already in storage).
+async function readItems(req, me) {
+  const items = [], opts = {};
   const ct = req.headers['content-type'] || '';
   if (ct.startsWith('multipart/form-data')) {
     const { fields, files } = await readMultipart(req);
     const f = n => (fields[n] || []).join('\n');
-    batchId = Number(f('batch_id')) || null;
-    dishId = Number(f('dish_id')) || null;
+    for (const k of ['batch_id', 'dish_id', 'position']) opts[k] = Number(f(k)) || null;
     const { links, text } = splitShared({ title: f('title'), text: f('text'), url: f('url') + '\n' + f('link') });
     links.forEach(u => items.push({ kind: 'link', url: u }));
     if (text) items.push({ kind: 'text', text });
@@ -163,8 +178,7 @@ async function share(req, res, me, fromShareTarget) {
     }
   } else {
     const body = await readJson(req);
-    batchId = Number(body.batch_id) || null;
-    dishId = Number(body.dish_id) || null;
+    for (const k of ['batch_id', 'dish_id', 'position']) opts[k] = Number(body[k]) || null;
     for (const it of body.items || []) {
       if (it.kind === 'file') {
         if (!String(it.key || '').startsWith(`media/${me.id}/`)) throw fail(400, 'Bad file key');
@@ -177,6 +191,12 @@ async function share(req, res, me, fromShareTarget) {
       }
     }
   }
+  return { items, opts };
+}
+
+async function share(req, res, me, fromShareTarget) {
+  const { items, opts } = await readItems(req, me);
+  const batchId = opts.batch_id, dishId = opts.dish_id;
   if (!items.length) throw fail(400, 'Nothing to add: share a voice note, video, photo, link or text.');
   if (dishId && !(await q1('SELECT 1 FROM dishes WHERE id=$1', [dishId]))) throw fail(404, 'That recipe no longer exists.');
   const batch = await openBatch(me.id, batchId, dishId);
@@ -187,12 +207,13 @@ async function share(req, res, me, fromShareTarget) {
 }
 
 async function batchView(b) {
-  const srcs = await q('SELECT id, kind, url, text, mime, name, status, error, extracted FROM sources WHERE batch_id=$1 ORDER BY position', [b.id]);
+  const srcs = await q('SELECT id, kind, url, text, mime, name, status, error, extracted, media_key FROM sources WHERE batch_id=$1 ORDER BY position, id', [b.id]);
   const dish = b.dish_id ? await q1('SELECT title FROM dishes WHERE id=$1', [b.dish_id]) : null;
   const left = Math.max(0, BATCH_MINUTES * 60 - (Date.now() - new Date(b.updated_at).getTime()) / 1000);
   return {
     id: b.id, status: b.status, whose: b.whose, dish_title: dish?.title || null, result: b.result, error: b.error, seconds_left: Math.round(left),
     items: srcs.map(s => ({ id: s.id, kind: s.kind, url: s.url, name: s.name, status: s.status, error: s.error,
+      media: s.media_key ? `/api/media/${s.id}` : null,
       text: s.kind === 'text' ? (s.text || '').slice(0, 140) : null,
       duration: s.extracted?.duration || null, title: s.extracted?.title || null, dish_guess: s.extracted?.dish_guess || null })),
   };
@@ -232,7 +253,7 @@ async function dish(me, slug) {
   for (const s of srcs) {
     const e = s.extracted || {};
     sources[s.id] = {
-      id: s.id, version_id: s.version_id, kind: s.kind, mime: s.mime, url: s.url, name: s.name,
+      id: s.id, version_id: s.version_id, kind: s.kind, mime: s.mime, url: s.url, name: s.name, position: s.position,
       media: s.kind === 'audio' || s.kind === 'video' ? `/api/media/${s.id}` : null,
       img: s.kind === 'image' && s.media_key ? `/api/media/${s.id}` : null,
       read_en: s.kind === 'image' || s.kind === 'document' ? e.english || null : null,
@@ -253,7 +274,7 @@ async function dish(me, slug) {
 }
 
 // Edit or delete a version. Only the person who added it may.
-async function editVersion(req, res, me, vid, action) {
+async function editVersion(req, res, me, vid, action, sub = []) {
   const v = await q1('SELECT * FROM versions WHERE id=$1', [vid]);
   if (!v) throw fail(404, 'Version not found');
   if (v.added_by !== me.id) {
@@ -270,7 +291,43 @@ async function editVersion(req, res, me, vid, action) {
     bg(Promise.all([...keys].map(k => deleteObject(k).catch(e => console.error('delete file', k, e.message)))));
     return send(res, 200, { ok: true, dish_gone: !left?.id });
   }
-  if (action === 'rebuild') { await composeVersion(vid); return send(res, 200, { ok: true }); }
+  if (action === 'rebuild') {
+    if (!(await q1(`SELECT 1 FROM sources WHERE version_id=$1 AND status='done'`, [vid]))) throw fail(400, 'This version has nothing left to write it from.');
+    await composeVersion(vid); return send(res, 200, { ok: true });
+  }
+  if (action === 'source') {
+    const sid = Number(sub[0]);
+    const src = await q1('SELECT * FROM sources WHERE id=$1 AND version_id=$2', [sid, vid]);
+    if (!src) throw fail(404, 'Not found');
+    if (sub[1] === 'delete') {
+      await q('DELETE FROM sources WHERE id=$1', [sid]);
+      if (src.media_key && src.media_key !== v.photo_key) bg(deleteObject(src.media_key).catch(() => {}));
+      return send(res, 200, { ok: true });
+    }
+    if (src.kind !== 'text') throw fail(400, 'Only messages can be edited. Replace the file instead.');
+    const text = String((await readJson(req)).text || '').slice(0, 20000);
+    await q('UPDATE sources SET text=$2, extracted=$3 WHERE id=$1', [sid, text, JSON.stringify({ page_text: text })]);
+    return send(res, 200, { ok: true });
+  }
+  if (action === 'add') {   // new voice notes / photos / messages, read straight away
+    const { items, opts } = await readItems(req, me);
+    if (!items.length) throw fail(400, 'Nothing to add.');
+    let pos = opts.position || Number((await q1('SELECT COALESCE(MAX(position),0) AS p FROM sources WHERE version_id=$1', [vid])).p) + 1;
+    const errors = [];
+    for (const it of items) {
+      const src = await q1(`INSERT INTO sources(version_id, person_id, kind, url, text, media_key, mime, name, position, status)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'extracting') RETURNING *`,
+        [vid, me.id, it.kind, it.url || null, it.text || null, it.media_key || null, it.mime || null, it.name || null, opts.position ? pos : pos++]);
+      try {
+        const ex = await extractSource(src);
+        await q(`UPDATE sources SET extracted=$2, status='done' WHERE id=$1`, [src.id, JSON.stringify(ex)]);
+      } catch (e) {
+        await q(`UPDATE sources SET status='error', error=$2 WHERE id=$1`, [src.id, String(e.message || e).slice(0, 500)]);
+        errors.push(`${it.name || it.kind}: ${e.message || e}`);
+      }
+    }
+    return send(res, 200, { ok: true, errors });
+  }
 
   const body = await readJson(req);
   const s = (x, n = 300) => String(x ?? '').trim().slice(0, n);
