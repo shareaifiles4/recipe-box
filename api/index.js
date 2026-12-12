@@ -142,12 +142,13 @@ export default async function handler(req, res) {
 
 async function share(req, res, me, fromShareTarget) {
   const items = [];
-  let batchId = null;
+  let batchId = null, dishId = null;
   const ct = req.headers['content-type'] || '';
   if (ct.startsWith('multipart/form-data')) {
     const { fields, files } = await readMultipart(req);
     const f = n => (fields[n] || []).join('\n');
     batchId = Number(f('batch_id')) || null;
+    dishId = Number(f('dish_id')) || null;
     const { links, text } = splitShared({ title: f('title'), text: f('text'), url: f('url') + '\n' + f('link') });
     links.forEach(u => items.push({ kind: 'link', url: u }));
     if (text) items.push({ kind: 'text', text });
@@ -163,6 +164,7 @@ async function share(req, res, me, fromShareTarget) {
   } else {
     const body = await readJson(req);
     batchId = Number(body.batch_id) || null;
+    dishId = Number(body.dish_id) || null;
     for (const it of body.items || []) {
       if (it.kind === 'file') {
         if (!String(it.key || '').startsWith(`media/${me.id}/`)) throw fail(400, 'Bad file key');
@@ -176,7 +178,8 @@ async function share(req, res, me, fromShareTarget) {
     }
   }
   if (!items.length) throw fail(400, 'Nothing to add: share a voice note, video, photo, link or text.');
-  const batch = await openBatch(me.id, batchId);
+  if (dishId && !(await q1('SELECT 1 FROM dishes WHERE id=$1', [dishId]))) throw fail(404, 'That recipe no longer exists.');
+  const batch = await openBatch(me.id, batchId, dishId);
   await addSources(batch, me.id, items);
   bg(extractPending(batch.id));
   if (fromShareTarget) return redirect(res, `/#got/${batch.id}`);
@@ -185,9 +188,10 @@ async function share(req, res, me, fromShareTarget) {
 
 async function batchView(b) {
   const srcs = await q('SELECT id, kind, url, text, mime, name, status, error, extracted FROM sources WHERE batch_id=$1 ORDER BY position', [b.id]);
+  const dish = b.dish_id ? await q1('SELECT title FROM dishes WHERE id=$1', [b.dish_id]) : null;
   const left = Math.max(0, BATCH_MINUTES * 60 - (Date.now() - new Date(b.updated_at).getTime()) / 1000);
   return {
-    id: b.id, status: b.status, whose: b.whose, result: b.result, error: b.error, seconds_left: Math.round(left),
+    id: b.id, status: b.status, whose: b.whose, dish_title: dish?.title || null, result: b.result, error: b.error, seconds_left: Math.round(left),
     items: srcs.map(s => ({ id: s.id, kind: s.kind, url: s.url, name: s.name, status: s.status, error: s.error,
       text: s.kind === 'text' ? (s.text || '').slice(0, 140) : null,
       duration: s.extracted?.duration || null, title: s.extracted?.title || null, dish_guess: s.extracted?.dish_guess || null })),
@@ -220,7 +224,7 @@ async function dish(me, slug) {
       (photo_key IS NOT NULL OR photo_url IS NOT NULL) AS has_photo, (photo_key IS NULL AND photo_url IS NOT NULL) AS auto_photo
       FROM versions WHERE dish_id=$1 ORDER BY id`, [d.id]);
   const vids = versions.map(v => v.id);
-  const srcs = vids.length ? await q(`SELECT id, version_id, kind, url, text, mime, name, extracted, position FROM sources
+  const srcs = vids.length ? await q(`SELECT id, version_id, kind, url, text, mime, name, media_key, extracted, position FROM sources
       WHERE version_id = ANY($1) AND status='done' ORDER BY position, id`, [vids]) : [];
   const notes = vids.length ? await q('SELECT version_id, text FROM notes WHERE person_id=$1 AND version_id = ANY($2)', [me.id, vids]) : [];
   const amounts = vids.length ? await q('SELECT version_id, k, v FROM amounts WHERE person_id=$1 AND version_id = ANY($2)', [me.id, vids]) : [];
@@ -230,6 +234,9 @@ async function dish(me, slug) {
     sources[s.id] = {
       id: s.id, version_id: s.version_id, kind: s.kind, mime: s.mime, url: s.url, name: s.name,
       media: s.kind === 'audio' || s.kind === 'video' ? `/api/media/${s.id}` : null,
+      img: s.kind === 'image' && s.media_key ? `/api/media/${s.id}` : null,
+      read_en: s.kind === 'image' || s.kind === 'document' ? e.english || null : null,
+      read_roman: s.kind === 'image' || s.kind === 'document' ? e.original || null : null,
       youtube_id: e.youtube_id || null, title: e.title || null, duration: e.duration || null,
       seconds: e.duration_seconds || e.segments?.at(-1)?.end || null,
       segments: (e.segments || []).map(g => [Math.round(g.start || 0), g.original, g.english]),

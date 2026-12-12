@@ -312,6 +312,7 @@ body.l-both .ro{display:block;color:var(--mute);font-size:.94em;margin-top:2px}
     <button type="button" class="vchip" id="vchip" aria-label="Switch version"></button>
     <div class="jseg" role="group" aria-label="Jump to">
       <button type="button" data-j="secIng" aria-current="true">Ingredients <span class="n" id="jni"></span></button>
+      <button type="button" data-j="secIns" id="jins">Instructions <span class="n" id="jnn"></span></button>
       <button type="button" data-j="secSteps">Steps <span class="n" id="jns"></span></button>
     </div>
   </div>
@@ -319,6 +320,11 @@ body.l-both .ro{display:block;color:var(--mute);font-size:.94em;margin-top:2px}
   <div class="sec" id="secIng">
     <div class="sech"><h2>Ingredients</h2><span class="cnt" id="icnt"></span></div>
     <div id="ings"></div>
+  </div>
+  <div class="sec" id="secIns">
+    <div class="sech"><h2>Instructions</h2><span class="cnt" id="inscnt"></span></div>
+    <p class="note" style="margin:0 0 10px">Exactly as it was shared, in order.</p>
+    <div id="ins"></div>
   </div>
   <div class="sec" id="secSteps">
     <div class="sech"><h2>Steps</h2><span id="srctools"></span></div>
@@ -607,8 +613,9 @@ dialog ul{padding-left:20px;margin:10px 0 16px}
 <dialog id="msgdlg"><h3>Messages</h3><p class="note" id="msgby" style="margin:0 0 10px"></p><div class="msgsrc" id="msglist"></div><div style="margin-top:14px"><button type="button" class="okbtn" id="msgclose">Close</button></div></dialog>
 
 <dialog id="adddlg">
-  <h3>Add a recipe</h3>
-  <p class="note" style="margin:0">Voice notes and messages shared together make one version. Each YouTube or Instagram video becomes its own version. Easiest from your phone: Share → Recipe Box. <a href="#how" id="addhow">See how</a>. Or add it here:</p>
+  <h3 id="addh">Add a recipe</h3>
+  <p class="note" style="margin:0" id="addfor" hidden></p>
+  <p class="note" style="margin:0" id="addgen">Voice notes and messages shared together make one version. Each YouTube or Instagram video becomes its own version. Easiest from your phone: Share → Recipe Box. <a href="#how" id="addhow">See how</a>. Or add it here:</p>
   <form id="addform">
     <label for="alink">Paste a link<input id="alink" type="url" placeholder="YouTube, Instagram, TikTok, a blog…"></label>
     <label for="afile">Or upload files<input id="afile" type="file" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label>
@@ -711,7 +718,8 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 <dialog id="moredlg" class="bsheet">
   <div class="grab"></div>
   <h3 style="margin:0 4px 8px" id="moreh">This version</h3>
-  <p class="note" id="morenot" style="margin:0 4px 10px" hidden></p>
+  <div class="acct"><button type="button" id="moreaddv">➕ Add a new version</button></div>
+  <p class="note" id="morenot" style="margin:6px 4px 10px" hidden></p>
   <div class="acct" id="moreown">
     <button type="button" id="moreedit">✏️ Edit recipe</button>
     <button type="button" id="morere">🔄 Rewrite from the voice notes &amp; messages</button>
@@ -741,6 +749,26 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 <style>
 #moreown[hidden]{display:none}
 .acct .danger{color:#c62d1f}
+.jseg button[hidden],#secIns[hidden]{display:none}
+#ins{display:grid;gap:10px}
+.insrc{display:grid;gap:10px;border-radius:16px;transition:box-shadow .3s}
+.insrc.flash{box-shadow:0 0 0 3px var(--hal)}
+.ins{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.ins .ih{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin-bottom:6px}
+.ins .ih b{color:var(--ink);font-size:15px}
+.ins .ih .chip{margin-left:auto}
+.ins .it{white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5}
+.ins.wa{background:light-dark(#fff,#1d2a22);border-color:light-dark(#d9eadf,#2b3d31)}
+.ins .it{color:var(--ink)}
+.ins .seg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:6px 0;border-top:1px solid var(--line)}
+.ins .seg:first-of-type{border-top:0}
+.ins .seg .chip{margin:0}
+.ins img{width:100%;max-height:320px;object-fit:contain;border-radius:12px;background:var(--soft)}
+.ins a{color:inherit;font-weight:700}
+body.l-both .ins .seg .ro{color:var(--ink);font-size:1em;margin:0}
+body.l-both .ins .seg .en{color:var(--mute);font-size:.94em;margin-top:2px}
+.jseg button{font-size:14px;gap:4px;padding:0 4px}
+@media (max-width:420px){.jseg .n{display:none}.jbar.stuck .vchip span{display:none}.jbar.stuck .vchip{padding:0 6px}}
 .acct .danger.sure{background:#c62d1f;color:#fff}
 #editdlg{width:100%;max-width:640px;height:100%;max-height:100%;margin:0 auto;padding:0;border-radius:0;background:var(--bg)}
 #editdlg .appbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;background:var(--bg);border-bottom:1px solid var(--line)}
@@ -752,6 +780,8 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 .ebody textarea{resize:vertical;min-height:64px}
 .erow{display:grid;grid-template-columns:82px minmax(0,1fr) 40px;gap:8px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
 .erow.st{grid-template-columns:28px minmax(0,1fr) 40px}
+.erow:not(.st){grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"n x" "q ."}
+.erow:not(.st) .en2{grid-area:n}.erow:not(.st) .eq{grid-area:q}.erow:not(.st) [data-x]{grid-area:x}
 .erow .en2{display:grid;gap:6px}
 .erow .ero{font-size:15px;color:var(--mute)}
 .erow .enum{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--hal);color:#1f1a14;font-size:14px}

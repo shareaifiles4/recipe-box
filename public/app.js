@@ -108,7 +108,29 @@ $('q').addEventListener('input',()=>{if(location.hash.length>1&&location.hash!==
 /* =================================================================== recipe */
 const V=()=>D.versions.find(v=>v.id===cv);
 const versionSources=vid=>Object.values(D.sources).filter(s=>s.version_id===vid);
+// WhatsApp copy/paste or export: "[12/12, 17:37] Name: text" (iPhone) or "12/12/26, 17:37 - Name: text" (Android)
+const CHAT=[/^\[(\d{1,2}[\/.]\d{1,2}(?:[\/.]\d{2,4})?),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s?[APap]\.?[Mm]\.?)?)\]\s*([^:]{1,60}):\s?(.*)$/,
+  /^(\d{1,2}[\/.]\d{1,2}[\/.]\d{2,4}),?\s+(\d{1,2}:\d{2}(?:\s?[APap]\.?[Mm]\.?)?)\s+-\s+([^:]{1,60}):\s?(.*)$/];
+const parseChat=text=>{const out=[];
+  for(const raw of String(text||'').replace(/[\u200e\u200f]/g,'').split(/\r?\n/)){
+    const m=CHAT.map(r=>raw.match(r)).find(Boolean);
+    if(m)out.push({who:m[3].trim(),time:m[2],text:m[4]});
+    else if(out.length)out[out.length-1].text+='\n'+raw;
+    else out.push({who:null,time:null,text:raw})}
+  return out.map(x=>({...x,text:x.text.trim()})).filter(x=>x.text)};
+// Everything a version was made from, in the order it was shared, numbered per kind.
+const instrOf=vid=>{const n={},items=[],labels={};
+  const next=k=>n[k]=(n[k]||0)+1;
+  for(const s of versionSources(vid)){
+    if(s.kind==='text'){const msgs=parseChat(s.text).map(m=>({...m,n:next('msg')}));
+      items.push({s,msgs});if(msgs.length)labels[s.id]=msgs.length>1?`Messages ${msgs[0].n}–${msgs.at(-1).n}`:`Message ${msgs[0].n}`}
+    else{const k=s.kind==='link'?'link':s.kind;const i=next(k);items.push({s,i});labels[s.id]=i}}
+  const base={audio:'Voice note',video:'Video',image:'Photo',document:'PDF'};
+  for(const it of items)if(it.i!=null){const s=it.s,b=s.kind==='link'?(KIND[linkKind(s.url)]?.n||'Link'):base[s.kind]||'Source';
+    labels[s.id]=n[s.kind==='link'?'link':s.kind]>1?`${b} ${it.i}`:b}
+  return {items,labels}};
 const srcLabel=s=>{
+  const L=instrOf(s.version_id).labels[s.id];if(L)return L;
   if(s.kind==='link')return KIND[linkKind(s.url)]?.n||'Link';
   const same=versionSources(s.version_id).filter(x=>x.kind===s.kind);
   const base={audio:'Voice note',video:'Video',image:'Photo',document:'PDF',text:'Message'}[s.kind]||'Source';
@@ -155,7 +177,7 @@ const renderRecipe=()=>{
   const stars=ranked.filter(id=>isPref(meId(),id));
   const shown=[...stars,...ranked.filter(id=>!isPref(meId(),id))].slice(0,Math.max(3,stars.length));if(!shown.includes(cv))shown.push(cv);
   const tab=id=>{const x=D.versions.find(y=>y.id===id);return `<a href="#r/${esc(d.slug)}/${id}" ${id===cv?'aria-current="page"':''}><span class="tl">${KIND[x.kind].ic}${esc(x.label)}</span><small>${isPref(meId(),id)?'<span class="tstar">★</span>':''}${x.kind==='fam'?'Voice notes & messages':`${KIND[x.kind].n}${x.duration?' · '+esc(x.duration):''}`}</small></a>`};
-  $('tabs').innerHTML=shown.map(tab).join('')+(D.versions.length>shown.length?`<a href="#" class="alltab" id="alltab"><span class="tl">All ${D.versions.length} <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></span><small>versions</small></a>`:'');
+  $('tabs').innerHTML=shown.map(tab).join('')+(D.versions.length>shown.length?`<a href="#" class="alltab" id="alltab"><span class="tl">All ${D.versions.length} <svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 9l6 6 6-6"/></svg></span><small>versions</small></a>`:'')+`<a href="#" class="alltab" id="addvtab"><span class="tl">+ Add</span><small>new version</small></a>`;
   requestAnimationFrame(()=>{const t=$('tabs'),c=t.querySelector('[aria-current]');if(c)t.scrollLeft=c.offsetLeft-(t.clientWidth-c.offsetWidth)/2});
   renderVSheet();
   const ings=data.ingredients||[],steps=data.steps||[];
@@ -173,6 +195,21 @@ const renderRecipe=()=>{
   $('steps').innerHTML=steps.map(s=>`<li>${stepHTML(s)}</li>`).join('')||'<li class="note">No steps yet.</li>';
   const voices=versionSources(cv).filter(s=>s.media);
   $('srctools').innerHTML=voices.length>1?`<button type="button" class="playall" id="playall">${I.mic} Play all ${voices.length} <span>${mmss(voices.reduce((a,s)=>a+(s.seconds||0),0))}</span></button>`:'';
+  const {items}=instrOf(cv);let total=0;
+  $('ins').innerHTML=items.map(({s,msgs})=>{
+    let h='';
+    if(s.kind==='text'){total+=msgs.length;h=msgs.map(m=>`<div class="ins wa"><div class="ih"><b>Message ${m.n}</b>${m.who?`<span>${esc(m.who)}</span>`:''}${m.time?`<span>· ${esc(m.time)}</span>`:''}</div><div class="it">${esc(m.text)}</div></div>`).join('')}
+    else{total++;const lbl=esc(srcLabel(s));
+      if(s.media||s.youtube_id){const segs=s.segments||[];
+        h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.seconds?`<span>${mmss(s.seconds)}</span>`:''}<button type="button" class="chip" data-s="${s.id}" data-t="0">▶ Play</button></div>`+
+          (segs.length?segs.map(([t,o,en])=>`<div class="seg"><button type="button" class="chip" data-s="${s.id}" data-t="${t}" aria-label="Play from ${mmss(t)}">${mmss(t)}</button><div><div class="ro">${esc(o||'')}</div><div class="en">${esc(en||'')}</div></div></div>`).join('')
+            :`<div class="it note">${s.text?esc(s.text):'No words in this one.'}</div>`)+'</div>'}
+      else if(s.kind==='image')h=`<div class="ins"><div class="ih"><b>${lbl}</b></div>${s.img?`<img src="${esc(s.img)}" alt="" loading="lazy">`:''}${s.read_en||s.read_roman?`<div class="it" style="margin-top:8px"><div class="en">${esc(s.read_en||'')}</div><div class="ro">${esc(s.read_roman||'')}</div></div>`:''}</div>`;
+      else if(s.kind==='document')h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.name?`<span>${esc(s.name)}</span>`:''}</div><div class="it"><div class="en">${esc(s.read_en||'')}</div><div class="ro">${esc(s.read_roman||'')}</div></div></div>`;
+      else h=`<div class="ins"><div class="ih"><b>${lbl}</b>${s.title?`<span>${esc(s.title)}</span>`:''}</div>${s.text?`<div class="it">${esc(s.text)}</div>`:''}${s.url?`<div style="margin-top:6px"><a href="${esc(s.url)}" target="_blank" rel="noopener">${EXT} Open the original</a></div>`:''}</div>`}
+    return `<div class="insrc" id="ins-${s.id}">${h}</div>`}).join('')||'<p class="note">Nothing to show.</p>';
+  $('jnn').textContent=total;$('inscnt').textContent=total?`${total} item${total>1?'s':''}`:'';
+  $('secIns').hidden=!items.length;$('jins').hidden=!items.length;
   $('notesh').textContent='My notes';$('notes').value=D.notes[cv]||''};
 
 const openRecipe=async(slug,vid)=>{
@@ -188,7 +225,7 @@ const toggleStar=async vid=>{try{const r=await api('star',{body:{version_id:vid}
 $('pstar').addEventListener('click',()=>toggleStar(cv));
 $('vlist').addEventListener('click',e=>{const st=e.target.closest('[data-star]');if(st){toggleStar(+st.dataset.star);return}if(e.target.closest('a'))$('vdlg').close()});
 $('vq').addEventListener('input',renderVSheet);
-$('tabs').addEventListener('click',e=>{if(e.target.closest('#alltab')){e.preventDefault();$('vq').value='';renderVSheet();$('vdlg').showModal()}});
+$('tabs').addEventListener('click',e=>{if(e.target.closest('#addvtab')){e.preventDefault();openAdd(D.dish);return}if(e.target.closest('#alltab')){e.preventDefault();$('vq').value='';renderVSheet();$('vdlg').showModal()}});
 $('vchip').addEventListener('click',()=>{$('vq').value='';renderVSheet();$('vdlg').showModal()});
 $('vdlg').addEventListener('click',e=>{if(e.target===$('vdlg'))$('vdlg').close()});
 $('ings').addEventListener('change',async e=>{const i=e.target.closest('input[data-k]');if(!i)return;const v=i.value.trim();
@@ -208,6 +245,7 @@ $('morebtn').addEventListener('click',()=>{const v=V();if(!v)return;const own=v.
   const del=$('moredel');del.classList.remove('sure');del.textContent=D.versions.length>1?'🗑 Delete this version':'🗑 Delete this recipe';
   $('moredlg').showModal()});
 $('moreclose').addEventListener('click',()=>$('moredlg').close());
+$('moreaddv').addEventListener('click',()=>{$('moredlg').close();openAdd(D.dish)});
 $('moredlg').addEventListener('click',e=>{if(e.target===$('moredlg'))$('moredlg').close()});
 const reloadDish=async()=>{const slug=D.dish.slug;await loadState();D=null;history.replaceState(null,'','#r/'+slug+'/'+cv);await openRecipe(slug,cv)};
 $('moredel').addEventListener('click',async()=>{const del=$('moredel');
@@ -222,7 +260,7 @@ $('morere').addEventListener('click',async()=>{const b=$('morere');
   finally{b.disabled=false;b.textContent='🔄 Rewrite from the voice notes & messages'}});
 
 const qtyOf=x=>[x.qty,x.unit].filter(Boolean).join(' ');
-const ingRow=(x,i)=>`<div class="erow" data-i="${i}"><input class="eq" value="${esc(qtyOf(x))}" placeholder="Amount" aria-label="Amount"><div class="en2"><input class="een" value="${esc(x.name_en||'')}" placeholder="Ingredient (English)" aria-label="Ingredient in English"><input class="ero" value="${esc(x.name_roman||'')}" placeholder="Roman Urdu" aria-label="Ingredient in Roman Urdu"></div><button type="button" data-x aria-label="Remove ingredient">✕</button></div>`;
+const ingRow=(x,i)=>`<div class="erow" data-i="${i}"><input class="eq" value="${esc(qtyOf(x))}" placeholder="Amount, e.g. 2 tbsp" aria-label="Amount"><div class="en2"><input class="een" value="${esc(x.name_en||'')}" placeholder="Ingredient (English)" aria-label="Ingredient in English"><input class="ero" value="${esc(x.name_roman||'')}" placeholder="Roman Urdu" aria-label="Ingredient in Roman Urdu"></div><button type="button" data-x aria-label="Remove ingredient">✕</button></div>`;
 const stepRow=(st,i)=>`<div class="erow st" data-i="${i}"><b class="enum"></b><div class="en2"><textarea class="een" rows="2" placeholder="Step in English" aria-label="Step in English">${esc(st.en||'')}</textarea><textarea class="ero" rows="2" placeholder="Roman Urdu" aria-label="Step in Roman Urdu">${esc(st.roman||'')}</textarea></div><div class="emv"><button type="button" data-up aria-label="Move up">↑</button><button type="button" data-down aria-label="Move down">↓</button><button type="button" data-x aria-label="Remove step">✕</button></div></div>`;
 const numberSteps=()=>$('esteps').querySelectorAll('.enum').forEach((b,i)=>b.textContent=i+1);
 $('moreedit').addEventListener('click',()=>{const v=V(),data=v.data||{};$('moredlg').close();
@@ -265,8 +303,8 @@ let jlock=0;
 $('jbar').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(!b)return;
   document.querySelectorAll('.jseg button').forEach(x=>x.setAttribute('aria-current',x===b));jlock=Date.now();
   $(b.dataset.j).scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})});
-addEventListener('scroll',()=>{if(Date.now()-jlock<800||$('recipe').hidden)return;const y=$('secSteps').getBoundingClientRect().top;
-  const c=y<160?'secSteps':'secIng';document.querySelectorAll('.jseg button').forEach(x=>x.setAttribute('aria-current',x.dataset.j===c))},{passive:true});
+addEventListener('scroll',()=>{if(Date.now()-jlock<800||$('recipe').hidden)return;const top=id=>$(id).getBoundingClientRect().top;
+  const c=top('secSteps')<160?'secSteps':!$('secIns').hidden&&top('secIns')<160?'secIns':'secIng';document.querySelectorAll('.jseg button').forEach(x=>x.setAttribute('aria-current',x.dataset.j===c))},{passive:true});
 
 /* =================================================================== player (real audio) */
 const aud=$('aud');let curSid=null,queue=[],pendingSeek=null;
@@ -315,7 +353,10 @@ const openMsg=s=>{$('msgby').textContent=s.kind==='link'?(s.title||s.url):srcLab
   $('msglist').innerHTML=`<div>${esc(s.text||'(no text)')}</div>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">${EXT} Open the original</a>`:''}`;$('msgdlg').showModal()};
 $('msgclose').addEventListener('click',()=>$('msgdlg').close());
 document.addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c||!D)return;const s=D.sources[c.dataset.s];if(!s)return;const t=c.dataset.t===''?null:+c.dataset.t;
-  if(s.media)playAudio(s.id,t);else if(s.youtube_id)openYT(s.youtube_id,t);else openMsg(s)});
+  if(s.media)playAudio(s.id,t);else if(s.youtube_id)openYT(s.youtube_id,t);
+  else{const el=document.getElementById('ins-'+s.id);
+    if(el&&!$('recipe').hidden&&!c.closest('#cookv')){el.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1600)}
+    else openMsg(s)}});
 
 /* =================================================================== cooking mode */
 let cur=0,lock=null;
@@ -333,14 +374,14 @@ $('cs').addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTou
 
 /* =================================================================== adding: uploads, share inbox, Got it screen */
 const SMALL=4*1024*1024;
-async function uploadAll({files=[],link='',text=''},batchId){
+async function uploadAll({files=[],link='',text=''},batchId,dishId=null){
   let bid=batchId||null;
-  if(link||text){const r=await api('share',{body:{batch_id:bid,items:[...(link?[{kind:'link',url:link}]:[]),...(text?[{kind:'text',text}]:[])]}});bid=r.batch_id}
+  if(link||text){const r=await api('share',{body:{batch_id:bid,dish_id:dishId,items:[...(link?[{kind:'link',url:link}]:[]),...(text?[{kind:'text',text}]:[])]}});bid=r.batch_id}
   for(const f of files){
-    if(f.size<=SMALL){const fd=new FormData();if(bid)fd.append('batch_id',bid);fd.append('media',f,f.name||'file');bid=(await api('share',{body:fd})).batch_id}
+    if(f.size<=SMALL){const fd=new FormData();if(bid)fd.append('batch_id',bid);if(dishId)fd.append('dish_id',dishId);fd.append('media',f,f.name||'file');bid=(await api('share',{body:fd})).batch_id}
     else{const u=await api('upload-url',{body:{mime:f.type,name:f.name}});
       const r=await fetch(u.url,{method:'PUT',body:f,headers:{'content-type':u.mime}});if(!r.ok)throw new Error('Upload failed ('+r.status+')');
-      bid=(await api('share',{body:{batch_id:bid,items:[{kind:'file',key:u.key,mime:u.mime,name:f.name}]}})).batch_id}}
+      bid=(await api('share',{body:{batch_id:bid,dish_id:dishId,items:[{kind:'file',key:u.key,mime:u.mime,name:f.name}]}})).batch_id}}
   return bid}
 
 // Android share sheet: the service worker parks shared files in a cache, then opens #got.
@@ -362,7 +403,7 @@ const itemTitle=i=>i.kind==='audio'?`Voice note${i.duration?' · '+i.duration:''
 const itemSub=i=>i.status==='error'?`⚠️ ${i.error||"Couldn't read this"}`:i.status==='pending'||i.status==='extracting'?'Reading…':i.kind==='link'?(KIND[linkKind(i.url)]?.n+' · becomes its own version'):i.dish_guess?`Looks like ${i.dish_guess}`:'Ready';
 const renderGot=b=>{
   const final=b.status!=='open';
-  $('gotsum').textContent=b.status==='open'?(b.items.length?`Collecting ${b.items.length} item${b.items.length>1?'s':''} for one dish…`:'Collecting…'):b.status==='finalizing'?'Writing the recipe…':b.status==='done'?'Done!':'Something went wrong';
+  $('gotsum').textContent=b.status==='open'?(b.items.length?`Collecting ${b.items.length} item${b.items.length>1?'s':''} for ${b.dish_title?'a new version of '+b.dish_title:'one dish'}…`:'Collecting…'):b.status==='finalizing'?'Writing the recipe…':b.status==='done'?'Done!':'Something went wrong';
   $('gotlist').innerHTML=b.items.map(i=>`<div class="gcard"><i>${ICON[i.kind]||'•'}</i><div><b>${esc(itemTitle(i))}</b><span>${esc(itemSub(i))}</span></div>${i.status==='pending'||i.status==='extracting'?'<span class="spin"></span>':''}</div>`).join('');
   $('gotopen').hidden=b.status!=='open';$('gotwhose').hidden=b.status!=='open'||!b.items.some(i=>i.kind!=='link');
   document.querySelectorAll('#gotpills [data-w]').forEach(p=>p.classList.toggle('on',p.dataset.w===(b.whose||'')));
@@ -391,7 +432,14 @@ $('gotadd').addEventListener('change',async e=>{const files=[...e.target.files];
   try{await uploadAll({files},gotId);refreshGot()}catch(err){oops(err)}});
 
 /* add dialog */
-$('addbtn').addEventListener('click',()=>{$('addok').style.display='none';$('adddlg').showModal()});
+let addFor=null;
+const openAdd=dish=>{addFor=dish||null;$('addok').style.display='none';
+  $('addh').textContent=dish?'Add a new version':'Add a recipe';
+  $('addfor').hidden=!dish;$('addgen').hidden=!!dish;
+  if(dish)$('addfor').innerHTML=`Everything you add here becomes a new version of <b>${esc(dish.title)}</b>. Each YouTube or Instagram link is its own version; voice notes, photos and messages together make one.`;
+  $('addform').querySelector('[type=submit]').textContent=dish?'Add version':'Add recipe';
+  $('adddlg').showModal()};
+$('addbtn').addEventListener('click',()=>openAdd(null));
 $('fab').addEventListener('click',()=>$('addbtn').click());
 $('addclose').addEventListener('click',()=>$('adddlg').close());
 $('addhow').addEventListener('click',()=>$('adddlg').close());
@@ -399,8 +447,8 @@ $('addform').addEventListener('submit',async e=>{e.preventDefault();
   const files=[...$('afile').files],link=$('alink').value.trim(),text=$('atext').value.trim();
   if(!files.length&&!link&&!text){$('alink').focus();return}
   const btn=$('addform').querySelector('[type=submit]');btn.disabled=true;btn.textContent='Uploading…';
-  try{const bid=await uploadAll({files,link,text},store.get('rb-open-batch',null));$('addform').reset();$('adddlg').close();location.hash='got/'+bid}
-  catch(err){oops(err)}finally{btn.disabled=false;btn.textContent='Add recipe'}});
+  try{const bid=await uploadAll({files,link,text},addFor?null:store.get('rb-open-batch',null),addFor?.id||null);$('addform').reset();$('adddlg').close();location.hash='got/'+bid}
+  catch(err){oops(err)}finally{btn.disabled=false;btn.textContent=addFor?'Add version':'Add recipe'}});
 
 /* =================================================================== account, notifications, Shortcut */
 const pushSupported=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;

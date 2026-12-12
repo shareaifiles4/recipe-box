@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS batches (
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- "Add a new version" from a recipe page: the batch goes straight to that dish.
+ALTER TABLE batches ADD COLUMN IF NOT EXISTS dish_id INT REFERENCES dishes(id) ON DELETE SET NULL;
+
 CREATE TABLE IF NOT EXISTS sources (
   id          SERIAL PRIMARY KEY,
   batch_id    INT REFERENCES batches(id) ON DELETE SET NULL,
