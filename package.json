@@ -1,0 +1,27 @@
+{
+  "name": "recipe-box",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Family recipe box: share WhatsApp voice notes, videos and links; get recipes in English and Roman Urdu.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "node scripts/dev-server.mjs",
+    "db:setup": "node scripts/setup-db.mjs",
+    "add-person": "node scripts/add-person.mjs",
+    "vapid": "node scripts/vapid.mjs",
+    "test": "node --test --test-force-exit test/*.test.mjs"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1000.0",
+    "@aws-sdk/s3-request-presigner": "^3.1000.0",
+    "@google/genai": "3.9.0",
+    "@neondatabase/serverless": "1.2.2",
+    "@vercel/functions": "4.0.0",
+    "busboy": "1.6.0",
+    "web-push": "3.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3"
+  }
+}

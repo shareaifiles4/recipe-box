@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recipe Box</title>
+<meta name="theme-color" content="#f4b400">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Mukta:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf8,#15120e);--ink:light-dark(#1f1a14,#f6efe3);--mute:light-dark(#6d6457,#b3a895);--line:light-dark(#ece3d3,#2e2820);--card:light-dark(#ffffff,#1e1a15);--hal:#f4b400;--halink:#1f1a14;--chili:light-dark(#c62d1f,#ff6b5a);--leaf:light-dark(#1f6b45,#6fd19b);--soft:light-dark(#fff4d1,#2a2214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.55 Mukta,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--chili);outline-offset:2px}
+.band{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+svg.i{width:18px;height:18px;flex:none;vertical-align:-3px}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font:700 13px Outfit,sans-serif;flex:none;border:2px solid var(--card)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.top{position:sticky;top:0;z-index:20;background:var(--hal);color:var(--halink)}
+header.top .wrap{display:flex;align-items:center;gap:12px;min-height:64px;flex-wrap:wrap;padding-block:8px}
+.logo{display:flex;align-items:center;gap:10px;font:800 21px Outfit,sans-serif;text-decoration:none;color:inherit}
+.logo b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--halink);color:var(--hal)}
+.search{flex:1 1 200px;display:flex;align-items:center;gap:8px;background:#fff8e1;border-radius:999px;padding:0 16px;min-height:44px;color:#1f1a14}
+.search input{border:0;background:none;outline:none;flex:1;font-size:16px;color:#1f1a14}
+.who{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 6px;border-radius:999px;border:0;background:rgba(31,26,20,.12);color:#1f1a14;font-weight:700}
+.who .av{border-color:var(--hal)}
+.addbtn{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 18px;border-radius:999px;border:0;background:var(--halink);color:#fff;font-weight:700}
+@media(max-width:600px){header.top .wrap{gap:8px}.logo{margin-right:auto}.search{order:5;flex-basis:100%}.addbtn{padding:0;width:44px;justify-content:center;font-size:0}.addbtn svg{width:20px;height:20px}.logo{font-size:18px}}
+</style>
+<header class="top band">
+  <div class="wrap">
+    <a class="logo" href="#home"><b>R</b>Recipe Box</a>
+    <label class="search" for="q"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q" type="search" placeholder="Search karahi, zeera, Ammi…" autocomplete="off"></label>
+    <button class="who" id="whobtn" type="button" aria-label="Switch person"></button>
+    <button class="addbtn" id="addbtn" type="button" aria-label="Add a recipe"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+  </div>
+</header>
+
+<!-- ============ HOME ============ -->
+<style>
+#v-home .hero{background:var(--hal);color:var(--halink);padding-block:clamp(24px,4vw,56px) clamp(32px,5vw,72px)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero h1{font-size:clamp(34px,5vw,52px);font-weight:800}
+.hero p{font-size:18px;max-width:34em;margin:14px 0 0}
+.steps3{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.steps3 span{background:rgba(31,26,20,.1);border-radius:999px;padding:6px 14px;font-weight:500}
+.phone{background:#0b141a;border-radius:30px;padding:14px;max-width:380px;justify-self:center;width:100%;box-shadow:0 24px 40px -18px rgba(60,40,0,.55)}
+.phone .bar{display:flex;align-items:center;gap:10px;color:#e9edef;padding:4px 6px 12px;font-weight:600}
+.phone .bar i{width:34px;height:34px;border-radius:50%;background:var(--hal);display:grid;place-items:center;color:#1f1a14;font:800 15px Outfit;font-style:normal}
+.phone .bar small{display:block;color:#8696a0;font-weight:400;font-size:13px}
+.chat{background:#0f1d24;border-radius:18px;padding:14px 10px;display:grid;gap:8px;font-size:15px;line-height:1.4}
+.msg{max-width:88%;padding:8px 10px;border-radius:10px;color:#e9edef}
+.msg.me{justify-self:end;background:#005c4b}
+.msg.bot{background:#202c33}
+.msg em{display:block;color:#8696a0;font-size:13px;font-style:italic;margin-bottom:2px}
+.voice{display:flex;align-items:center;gap:8px;min-width:200px}
+.voice .wave{flex:1;height:22px;background:repeating-linear-gradient(90deg,#8fd6c3 0 2px,transparent 2px 5px);mask:linear-gradient(90deg,#000 30%,rgba(0,0,0,.35));border-radius:3px}
+.msg a{color:#53bdeb}
+.msg .dim{color:#8696a0;font-style:italic;font-size:13px}
+.react{justify-self:end;margin-top:-14px;margin-right:6px;background:#202c33;border-radius:999px;padding:0 6px;font-size:13px}
+.howbtn{display:inline-flex;align-items:center;gap:6px;margin-top:20px;min-height:48px;padding:0 22px;border-radius:999px;background:var(--halink);color:#fff;text-decoration:none;font-weight:700}
+.hsheet{background:#26343c;border-radius:16px;padding:12px;color:#e9edef;margin-top:6px}
+.hsheet b{font-size:14px}
+.happs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px;text-align:center;font-size:12px}
+.happs span{display:grid;justify-items:center;gap:4px;padding:6px 0;border-radius:12px}
+.happs i{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:800 18px Outfit;font-style:normal;color:#fff}
+.happs .on{background:rgba(244,180,0,.18);outline:2px solid #f4b400}
+@media(max-width:760px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+/* ---- Android / mobile home (only applies while the home page is showing) ---- */
+body.hm{background:light-dark(#f3ede2,#0e0c09)}
+body.hm header.top{max-width:640px;margin:0 auto;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+body.hm header.top .wrap{max-width:640px;margin:0 auto;padding:8px 16px 12px;gap:10px;flex-wrap:wrap;min-height:0}
+body.hm header.top{padding-left:0;padding-right:0}
+body.hm .logo{margin-right:auto;font-size:22px}
+body.hm .search{order:5;flex:1 1 100%;min-height:52px;border-radius:26px}
+body.hm #addbtn{display:none}
+#v-home{max-width:640px;margin:0 auto;background:var(--bg);padding-bottom:110px;display:flow-root}
+#v-home[hidden]{display:none}
+#v-home{min-height:calc(100vh - 124px)}
+#v-home .band{padding-left:16px;padding-right:16px}
+#v-home .hero{padding-block:22px 24px;border-radius:0 0 28px 28px}
+#v-home .hero .wrap{grid-template-columns:minmax(0,1fr)}
+#v-home .hero h1{font-size:30px}
+#v-home .hero p{font-size:16px;margin-top:10px}
+#v-home .steps3{margin-top:16px}
+#v-home .steps3 span{font-size:14px;padding:5px 12px}
+#v-home .howbtn{margin-top:16px;min-height:48px}
+#v-home .phone{display:none}
+.fab{position:fixed;z-index:25;right:max(16px,calc((100vw - 640px)/2 + 16px));bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;height:60px;padding:0 24px 0 18px;border-radius:20px;border:0;background:#1f1a14;color:#fff;font:700 17px Outfit,sans-serif;box-shadow:0 10px 24px -6px rgba(0,0,0,.45)}
+.fab svg{width:24px;height:24px}
+.helpfab{position:fixed;z-index:25;left:max(16px,calc((100vw - 640px)/2 + 16px));bottom:calc(22px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;background:var(--hal);color:#1f1a14;display:grid;place-items:center;font:800 26px Outfit,sans-serif;text-decoration:none;box-shadow:0 10px 24px -6px rgba(0,0,0,.4)}
+.ver{text-align:center;color:var(--mute);font-size:13px;padding:24px 0 0}
+#v-home .list{padding-top:18px}
+</style>
+<section id="v-home" class="view">
+  <style>
+  .list{padding-block:clamp(28px,4vw,56px)}
+  .list .head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .list h2{font-size:30px}
+  .note{color:var(--mute);font-size:14px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  .filters button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 8px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
+  .filters button.all{padding-left:16px}
+  .filters button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .filters .n{font-weight:500;opacity:.65}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  .rc{position:relative;display:flex;flex-direction:column;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;text-decoration:none;color:inherit;transition:transform .15s}
+  .rc:hover{transform:translateY(-2px)}
+  .rc .dish{height:96px;border-radius:12px;margin:-4px -4px 8px;display:grid;place-items:center}
+  .rc h3{font-size:21px;padding-right:44px}
+  .rc .ro{color:var(--mute);font-size:15px}
+  .rc .vers{font-size:14px;color:var(--mute)}
+  .rc .vers b{color:var(--ink);font-weight:600}
+  .foot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:10px;font-size:13px;color:var(--mute)}
+  .fans{display:flex}.fans .av{margin-left:-6px}.fans .av:first-child{margin-left:0}
+  .heart{position:absolute;top:118px;right:14px;width:44px;height:44px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;color:var(--mute);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .heart svg{width:22px;height:22px}
+  .heart.on{color:var(--chili)}
+  .heart.on svg{fill:currentColor}
+  .rc.busy{border-style:dashed;justify-content:center;align-items:flex-start}
+  .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--hal);animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(1turn)}}
+  #pmenu{position:absolute;z-index:15;top:52px;left:0;width:min(320px,100%);background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px;box-shadow:0 18px 40px -14px rgba(0,0,0,.35)}
+  #pmenu input{width:100%;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px;margin-bottom:6px}
+  #plist{max-height:300px;overflow:auto;display:grid}
+  #plist button{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 10px;border:0;border-radius:12px;background:none;font-weight:600;text-align:left}
+  #plist button:hover,#plist button[aria-pressed=true]{background:var(--soft)}
+  #plist .n{margin-left:auto;font-weight:400;color:var(--mute);font-size:14px}
+  .av.more{background:var(--soft);color:var(--ink);font-size:11px}
+  .empty{grid-column:1/-1;padding:28px;border:1.5px dashed var(--line);border-radius:18px;color:var(--mute)}
+  #v-home .list{padding-block:22px 8px}
+  #v-home .list .head{margin-bottom:10px}
+  #v-home .list h2{font-size:24px}
+  #v-home .list .head .note{font-size:13px}
+  #v-home .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 16px;padding:0 16px 2px}
+  #v-home .filters button{flex:none}
+  #v-home .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  #v-home .rc{padding:12px 12px 14px;border-radius:20px;gap:4px}
+  #v-home .rc:hover{transform:none}
+  #v-home .rc:active{background:var(--soft)}
+  #v-home .rc .dish{height:80px;margin:-2px -2px 6px}
+  #v-home .rc .dish svg{height:80px}
+  #v-home .rc .dish img{height:80px!important}
+  #v-home .rc h3{font-size:17px;padding-right:0;line-height:1.15}
+  #v-home .rc .vers{font-size:13px}
+  #v-home .heart{top:8px;right:8px;width:40px;height:40px}
+  #v-home .rc.busy{grid-column:1/-1;flex-direction:row;align-items:center;gap:12px;padding:14px 16px}
+  #v-home .rc.busy h3{font-size:16px}
+  #v-home .rc.busy .ro{font-size:14px}
+  </style>
+  <div class="list band">
+    <div class="wrap">
+      <div class="head"><h2 id="listh">All recipes</h2></div>
+      <div style="position:relative"><div class="filters" id="filters" role="group" aria-label="Show recipes for"></div>
+      <div id="pmenu" hidden><input id="pq" type="search" placeholder="Find a person…" autocomplete="off" aria-label="Find a person"><div id="plist"></div></div></div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+  <div class="ver" id="ver">Recipe Box</div>
+  <a class="helpfab" href="#how" aria-label="See how adding works" title="See how adding works">?</a>
+  <button class="fab" id="fab" type="button" aria-label="Add a recipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Add recipe</button>
+</section>
+
+<!-- ============ RECIPE (Android-style single column) ============ -->
+<style>
+body.rv header.top{display:none}
+body.rv{background:light-dark(#f3ede2,#0e0c09)}
+#recipe{max-width:640px;margin:0 auto;background:var(--bg);min-height:100vh;padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.appbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:4px;height:56px;padding:0 4px;background:var(--hal);color:#1f1a14;transition:box-shadow .2s}
+.appbar.lift{box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.ibtn{width:48px;height:48px;border-radius:50%;border:0;background:none;color:inherit;display:grid;place-items:center;flex:none;text-decoration:none}
+.ibtn:active{background:rgba(31,26,20,.12)}
+.ibtn svg{width:24px;height:24px}
+.apptitle{flex:1;font:700 20px Outfit,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
+.appbar.lift .apptitle{opacity:1}
+.langbtn{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:999px;border:0;background:rgba(31,26,20,.1);color:#1f1a14;font-weight:700;font-size:15px;margin-right:4px}
+.langbtn svg{width:20px;height:20px}
+.ph{position:relative;width:100%;aspect-ratio:4/3;max-height:50vh;overflow:hidden;background:#fff4d1}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}.ph img[hidden]{display:none}
+.phempty{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:2px;color:#6d6457;font-size:14px;text-align:center}
+.phempty svg{width:70%}.phempty svg[preserveAspectRatio]{position:absolute;inset:0;width:100%;height:100%}
+.phbtn{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;background:rgba(31,26,20,.85);color:#fff;font-weight:700;font-size:14px;cursor:pointer}
+.phbtn:focus-within{outline:3px solid var(--chili)}
+.phbtn input{position:absolute;opacity:0;width:1px;height:1px}
+.phby{position:absolute;left:12px;top:12px;background:rgba(31,26,20,.7);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px}
+.rtitle{padding:18px 16px 6px}
+.rtitle h1{font-size:32px;font-weight:800}
+.byrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.vby{display:flex;align-items:center;gap:8px;font-weight:500;color:var(--mute);min-width:0}
+.pstar{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:14px;color:var(--ink);flex:none}
+.pstar svg{width:20px;height:20px;color:var(--mute)}
+.pstar.on{background:#fff3c4;border-color:#f0c64a;color:#1f1a14}.pstar.on svg{color:#d99a00;fill:#d99a00}
+.vsrc{display:flex;align-items:center;gap:12px;margin-top:14px;min-height:60px;padding:8px 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);text-decoration:none}
+.vsrc[hidden]{display:none}
+.vsrc>svg:first-child{width:28px;height:28px;color:var(--chili);flex:none}
+.vsrc span{flex:1;min-width:0}.vsrc b{display:block}.vsrc small{display:block;color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vsrc>svg:last-child{width:20px;height:20px;color:var(--mute)}
+.mtabs{display:flex;overflow-x:auto;scrollbar-width:none;background:var(--bg);border-bottom:1px solid var(--line);margin-top:10px}
+.mtabs a{flex:1 0 auto;min-width:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:64px;padding:6px 14px;text-decoration:none;color:var(--mute);font-weight:700;font-size:15px;position:relative}
+.mtabs a .tl{display:flex;align-items:center;gap:6px}
+.mtabs a small{font-weight:400;font-size:12px;display:flex;align-items:center;gap:4px}
+.tstar{color:#d99a00;font-size:14px;line-height:1}
+.mtabs a[aria-current=page]{color:var(--ink)}
+.mtabs a[aria-current=page]::after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--chili)}
+.sec{padding:20px 16px 8px;scroll-margin-top:112px}
+.jbar{position:sticky;top:56px;z-index:15;display:flex;align-items:center;gap:8px;height:56px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.vchip{display:none;align-items:center;gap:6px;height:40px;padding:0 10px 0 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:14px;max-width:46%;flex:none}
+.vchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vchip svg{flex:none}
+.jbar.stuck .vchip{display:flex}
+.jseg{flex:1;display:flex;background:var(--soft);border-radius:12px;padding:3px;min-width:0}
+.jseg button{flex:1;min-width:0;height:38px;border:0;border-radius:10px;background:none;font-weight:700;font-size:15px;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.jseg button[aria-current=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.jseg .n{font-weight:500;font-size:13px;opacity:.7}
+.sech{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.sech h2{font-size:22px}
+.sech .cnt{color:var(--mute);font-size:14px}
+.ings{list-style:none;margin:0;padding:0}
+.ings li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-bottom:1px solid var(--line);align-items:center}
+.ings .nm .ro{display:block}
+.ings .q{font-weight:700;text-align:right;white-space:nowrap}
+body.l-ro .ings .nm .ro{color:inherit;font-size:1em}
+.vague{display:inline-block;background:var(--chili);color:#fff;font-size:12px;border-radius:999px;padding:0 8px;margin-top:4px}
+.ings .hint{grid-column:1/-1;font-size:14px;color:var(--mute)}
+.mine{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute)}
+.mine input{flex:1;max-width:180px;min-height:44px;border:1.5px dashed var(--chili);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px}
+.mine input.set{border-style:solid;border-color:var(--leaf)}
+.grp{font:700 13px Outfit,sans-serif;color:var(--mute);margin:16px 0 0}
+.playall{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:var(--soft);color:var(--ink);font:700 14px Mukta,sans-serif}
+.playall span{opacity:.7;font-weight:500}
+ol.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:14px 0 16px 50px;border-bottom:1px solid var(--line)}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--hal);color:#1f1a14;display:grid;place-items:center;font:800 16px Outfit,sans-serif}
+.tip{margin-top:8px;font-size:15px;background:var(--soft);border-radius:12px;padding:8px 12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.chip:active,.chip.on{border-color:var(--hal);background:var(--soft)}
+.chip .t{color:var(--mute);font-weight:500}
+#notes{width:100%;min-height:110px;border:1.5px solid var(--line);border-radius:16px;padding:12px;background:var(--card);font-size:16px;resize:vertical}
+.saved{font-size:14px;color:var(--leaf);min-height:20px}
+.bbar{position:fixed;left:0;right:0;bottom:0;z-index:30;pointer-events:none}
+.bbar>div{pointer-events:auto;max-width:640px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.06)}
+.cookbtn{flex:1;min-height:56px;padding:0 24px;border-radius:18px;border:0;background:#1f1a14;color:#fff;font:700 18px Outfit,sans-serif;display:flex;align-items:center;justify-content:center;gap:10px}
+.savebtn{width:56px;height:56px;border-radius:18px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);display:grid;place-items:center;flex:none}
+.savebtn svg{width:26px;height:26px}
+.savebtn.on{color:var(--chili);border-color:var(--chili)}
+.savebtn.on svg{fill:currentColor}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:70;width:max-content;max-width:calc(100% - 32px);background:#1f1a14;color:#fff;border-radius:14px;padding:12px 16px;font-weight:600;font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.toast[hidden]{display:none}
+.starbtn.on{color:#d99a00;border-color:#f0c64a;background:#fff3c4}
+body.rv #player{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+.msgsrc{font-size:15px;background:var(--soft);border-radius:12px;padding:10px 12px;display:grid;gap:6px}
+.ml{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:baseline}
+.ml b{font-size:13px;color:var(--chili)}.ml small{color:var(--mute);font-size:12px}
+dialog.bsheet{margin:auto auto 0;width:100%;max-width:640px;border-radius:28px 28px 0 0;padding:10px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+dialog.bsheet .grab{width:36px;height:4px;border-radius:4px;background:var(--line);margin:4px auto 14px}
+#vdlg{max-height:80vh}
+#vq{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:14px;padding:0 14px;background:var(--bg);font-size:16px;margin-bottom:6px}
+#vqrow[hidden]{display:none}
+.vgrp{font:700 13px Outfit,sans-serif;color:var(--mute);margin:14px 6px 4px}
+.vrow{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:64px;padding:8px 10px;border-radius:16px;text-decoration:none;color:var(--ink)}
+.vrow[aria-current=page]{background:var(--soft)}
+.vic{width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center}
+.vrow[aria-current=page] .vic{background:var(--hal);color:#1f1a14}
+.vt b{display:block;font-size:16px}
+.vline{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:center}
+.vstar{width:48px;height:48px;border:0;border-radius:50%;background:none;color:var(--mute);display:grid;place-items:center}
+.vstar svg{width:24px;height:24px}
+.vstar.on{color:#d99a00}.vstar.on svg{fill:currentColor}
+.tagm{font-style:normal;font-size:11px;font-weight:700;background:#d99a00;color:#fff;border-radius:999px;padding:1px 7px;vertical-align:2px}
+.ck{color:var(--leaf);font-weight:600}.vt small{display:block;color:var(--mute);font-size:13px}
+.vcount{display:flex;align-items:center;gap:4px;color:var(--mute);font-weight:700;font-size:14px}
+.vcount svg{width:18px;height:18px}
+.vcount.own{color:var(--chili)}.vcount.own svg{fill:currentColor}
+.mtabs a.alltab{min-width:96px;flex:0 0 auto;color:var(--ink)}
+.lsheet{display:grid;gap:4px}
+.lsheet button{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;text-align:left;min-height:64px;padding:8px 12px;border-radius:16px;border:0;background:none}
+.lsheet button i{width:22px;height:22px;border-radius:50%;border:2px solid var(--mute)}
+.lsheet button[aria-pressed=true]{background:var(--soft)}
+.lsheet button[aria-pressed=true] i{border:7px solid var(--chili)}
+.lsheet b{display:block;font-size:17px}.lsheet small{color:var(--mute);font-size:14px}
+body.l-en .ro{display:none} body.l-ro .en{display:none}
+body.l-both .ro{display:block;color:var(--mute);font-size:.94em;margin-top:2px}
+</style>
+<section id="recipe" class="view" hidden>
+  <div class="appbar" id="appbar">
+    <a class="ibtn" href="#home" aria-label="Back to all recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div class="apptitle">Chicken Karahi</div>
+    <button class="langbtn" id="langbtn" type="button" aria-label="Choose language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-6 8M13 21l4-10 4 10M14.5 17.5h5"/></svg><span id="langlbl">Both</span></button>
+  </div>
+  <div class="ph" id="ph"><img id="phimg" alt="Photo of the dish" hidden><div class="phempty" id="phempty"></div><span class="phby" id="phby" hidden></span><label class="phbtn" for="phfile"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="phlbl">Add photo</span><input type="file" id="phfile" accept="image/*"></label></div>
+  <div class="rtitle"><h1 id="rh1">Chicken Karahi</h1><div class="byrow"><div class="vby" id="vby"></div></div>
+    <a class="vsrc" id="vsrc" href="#" target="_blank" rel="noopener" hidden></a></div>
+  <nav class="mtabs" id="tabs" aria-label="Versions"></nav>
+  <div class="jbar" id="jbar">
+    <button type="button" class="vchip" id="vchip" aria-label="Switch version"></button>
+    <div class="jseg" role="group" aria-label="Jump to">
+      <button type="button" data-j="secIng" aria-current="true">Ingredients <span class="n" id="jni"></span></button>
+      <button type="button" data-j="secSteps">Steps <span class="n" id="jns"></span></button>
+    </div>
+  </div>
+
+  <div class="sec" id="secIng">
+    <div class="sech"><h2>Ingredients</h2><span class="cnt" id="icnt"></span></div>
+    <div id="ings"></div>
+  </div>
+  <div class="sec" id="secSteps">
+    <div class="sech"><h2>Steps</h2><span id="srctools"></span></div>
+    <ol class="steps" id="steps"></ol>
+  </div>
+  <div class="sec" id="secNotes">
+    <div class="sech"><h2 id="notesh">My notes</h2></div>
+    <textarea id="notes" placeholder="Next time: less salt, use desi ghee…" aria-labelledby="notesh"></textarea><div class="saved" id="saved"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="bbar" id="bbar"><div>
+    <button class="savebtn" id="save" type="button"></button>
+    <button class="cookbtn" id="cook" type="button"><svg class="i" viewBox="0 0 24 24" fill="currentColor" style="width:22px;height:22px"><path d="M8 5v14l11-7z"/></svg>Start cooking</button>
+    <button class="savebtn starbtn" id="pstar" type="button"></button>
+  </div></div>
+</section>
+<dialog id="vdlg" class="bsheet">
+  <div class="grab"></div>
+  <h3 style="margin:0 4px 4px;outline:none" tabindex="-1" autofocus>Chicken Karahi · all versions</h3>
+  <p class="note" style="margin:0 4px 10px" id="vsort"></p>
+  <div id="vqrow"><input id="vq" type="search" placeholder="Search versions or people…" autocomplete="off" aria-label="Search versions"></div>
+  <div id="vlist"></div>
+</dialog>
+<dialog id="langdlg" class="bsheet">
+  <div class="grab"></div>
+  <h3 style="margin:0 4px 10px">Show recipe in</h3>
+  <div class="seg lsheet" role="group" aria-label="Language">
+    <button type="button" data-l="en" id="l-en"><i></i><span><b>English</b><small>Fry the chicken on high heat</small></span></button>
+    <button type="button" data-l="ro" id="l-ro"><i></i><span><b>Roman Urdu</b><small>Chicken tez aanch pe bhunein</small></span></button>
+    <button type="button" data-l="both" id="l-both"><i></i><span><b>Both</b><small>English with Roman Urdu underneath</small></span></button>
+  </div>
+</dialog>
+
+<!-- ============ HOW ADDING WORKS ============ -->
+<style>
+#v-how{background:var(--hal);color:var(--halink);min-height:calc(100vh - 64px);padding-block:clamp(22px,3vw,44px)}
+#v-how .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:clamp(24px,4vw,64px);align-items:start}
+#v-how h1{font-size:clamp(34px,5vw,50px);font-weight:800}
+#v-how .lead{font-size:18px;max-width:32em;margin:12px 0 18px}
+.plat{display:inline-flex;background:rgba(31,26,20,.12);border-radius:999px;padding:4px}
+.plat button{border:0;background:none;min-height:44px;padding:0 20px;border-radius:999px;font-weight:700;color:#1f1a14}
+.plat button[aria-pressed=true]{background:#1f1a14;color:#fff}
+ol.walk{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:6px}
+ol.walk li{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;padding:10px 12px;border-radius:16px;cursor:pointer}
+ol.walk li b{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:rgba(31,26,20,.12);font:800 16px Outfit,sans-serif}
+ol.walk li strong{display:block;font:700 18px Outfit,sans-serif}
+ol.walk li span{display:block;font-size:15px;opacity:.8}
+ol.walk li.on{background:#fff8e1}
+ol.walk li.on b{background:#1f1a14;color:#f4b400}
+ol.walk li.done b{background:#1f1a14;color:#fff}
+.wnav{display:flex;gap:10px;margin-top:16px}
+.wnav button{min-height:48px;padding:0 22px;border-radius:999px;border:0;font-weight:700}
+#wprev{background:rgba(31,26,20,.12);color:#1f1a14}#wnext{background:#1f1a14;color:#fff}
+.setup{margin-top:26px;background:#fff8e1;border-radius:18px;padding:16px 18px;color:#1f1a14}
+.setup h3{font-size:19px;margin-bottom:6px}
+.setup p{margin:0;font-size:15px}
+.also{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.also span{background:rgba(31,26,20,.08);border-radius:999px;padding:3px 12px;font-size:14px}
+/* the phone */
+.dev{width:320px;height:640px;background:#111;border-radius:44px;padding:12px;box-shadow:0 30px 50px -20px rgba(60,40,0,.6);justify-self:center;position:sticky;top:84px}
+.scr{position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;background:#efeae2;font-size:14px;line-height:1.35;color:#111b21}
+.sbar{height:30px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:12px;font-weight:700}
+.wah{display:flex;align-items:center;gap:10px;padding:8px 12px;color:#fff;background:#008069}
+.wah.ios{background:#f6f6f6;color:#111b21;border-bottom:1px solid #ddd}
+.wah i{width:34px;height:34px;border-radius:50%;background:#d9a066;display:grid;place-items:center;font-style:normal;font-weight:700;color:#fff}
+.wah small{display:block;font-size:12px;opacity:.75}
+.wah .tools{margin-left:auto;display:flex;gap:14px}
+.wah .tools svg{width:22px;height:22px}
+.cbody{padding:12px 10px;display:grid;gap:8px;align-content:start}
+.b{max-width:80%;background:#fff;border-radius:10px;padding:7px 9px;box-shadow:0 1px .5px rgba(0,0,0,.13);position:relative}
+.b.r{justify-self:end;background:#d9fdd3}
+.b small{display:block;text-align:right;font-size:11px;color:#667781}
+.vn{display:flex;align-items:center;gap:8px;width:210px}
+.vn .w{flex:1;height:20px;background:repeating-linear-gradient(90deg,#8696a0 0 2px,transparent 2px 5px);border-radius:2px}
+.vn .d{width:34px;height:34px;border-radius:50%;background:#d9a066;flex:none}
+.sel{background:rgba(0,128,105,.18);margin-inline:-10px;padding-inline:10px}
+.hot{position:relative;cursor:pointer}
+.hot::after{content:"";position:absolute;inset:-6px;border-radius:14px;border:3px solid #f4b400;animation:pulse 1.4s ease-in-out infinite;pointer-events:none}
+@keyframes pulse{50%{inset:-10px;opacity:.35}}
+.whint{position:absolute;left:50%;transform:translateX(-50%);bottom:18px;background:#1f1a14;color:#fff;border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;white-space:nowrap;z-index:5}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.ctx{position:absolute;left:22px;right:22px;top:250px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.ctx div{padding:11px 16px;border-bottom:1px solid #eee;display:flex;justify-content:space-between}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px 14px 22px;box-shadow:0 -6px 20px rgba(0,0,0,.2)}
+.sheet.ios{background:#f2f2f7}
+.sheet .grab{width:40px;height:4px;border-radius:4px;background:#ccc;margin:0 auto 12px}
+.sheet h4{margin:0 0 10px;font:700 15px Outfit,sans-serif}
+.apps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center;font-size:12px}
+.apps span{display:grid;justify-items:center;gap:5px;padding:6px 0;border-radius:12px}
+.apps i{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font:800 20px Outfit;font-style:normal;color:#fff}
+.acts{background:#fff;border-radius:12px;margin-top:12px}
+.acts div{padding:12px 14px;border-bottom:1px solid #e5e5ea;display:flex;justify-content:space-between;align-items:center}
+.acts div:last-child{border:0}
+.acts em{font-style:normal;width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:800 13px Outfit;background:#f4b400;color:#1f1a14}
+.got{position:absolute;inset:0;background:#fffdf8;display:flex;flex-direction:column}
+.got .gh{background:#f4b400;padding:36px 18px 18px;color:#1f1a14}
+.got .gh b{font:800 26px/1.1 Outfit,sans-serif;display:block}
+.got .gh span{font-size:14px}
+.got .gb{padding:16px;display:grid;gap:12px;align-content:start;flex:1}
+.got .card{background:#fff;border:1px solid #ece3d3;border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center}
+.got .card i{width:40px;height:40px;border-radius:10px;background:#fff4d1;display:grid;place-items:center;font-style:normal;flex:none}
+.prog2{height:6px;border-radius:6px;background:#ece3d3;overflow:hidden}
+.prog2 i{display:block;height:100%;width:35%;background:#f4b400;border-radius:6px;animation:load 2.5s ease-in-out infinite}
+@keyframes load{50%{width:80%}}
+.got label{font-size:13px;color:#6d6457}
+.got .fake{border:1.5px solid #ece3d3;border-radius:10px;padding:9px 10px;color:#a39a8c;background:#fff;margin-top:4px}
+.got .pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.got .pills span{border:1.5px solid #ece3d3;border-radius:999px;padding:3px 12px;font-weight:600;background:#fff}
+.got .pills span.on{background:#1f1a14;color:#fff;border-color:#1f1a14}
+.got .done{margin:0 16px 22px;min-height:50px;border-radius:999px;background:#1f1a14;color:#fff;display:grid;place-items:center;font-weight:700}
+.notif{position:absolute;left:10px;right:10px;top:36px;background:rgba(255,255,255,.97);border-radius:18px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;animation:drop .5s ease-out;z-index:4}
+@keyframes drop{from{transform:translateY(-120%)}}
+.notif i{width:36px;height:36px;border-radius:9px;background:#f4b400;display:grid;place-items:center;font:800 17px Outfit;font-style:normal;color:#1f1a14}
+.notif small{color:#667781}
+.mini{position:absolute;inset:0;background:#fffdf8;overflow:hidden}
+.mini .mh{background:#f4b400;padding:34px 16px 14px;color:#1f1a14}
+.mini .mh b{font:800 26px Outfit,sans-serif;display:block}
+.mini .mh span{font-size:13px}
+.mini .ms{padding:10px 16px;display:grid;gap:10px}
+.mini .st{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;font-size:13px}
+.mini .st b{width:26px;height:26px;border-radius:50%;background:#f4b400;display:grid;place-items:center;font:800 13px Outfit}
+.mini .st em{display:block;font-style:normal;color:#6d6457}
+.mini .ch{display:inline-block;margin-top:4px;border:1.5px solid #ece3d3;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600;background:#fff}
+.openfull{position:absolute;left:16px;right:16px;bottom:18px;min-height:48px;border-radius:999px;background:#1f1a14;color:#fff;display:grid;place-items:center;font-weight:700;text-decoration:none;z-index:5}
+@media(max-width:820px){#v-how .wrap{grid-template-columns:minmax(0,1fr)}.dev{position:static;order:-1}}
+@media(max-width:380px){.dev{width:100%;height:600px}}
+</style>
+<style>
+/* ---- How-adding-works page: mobile layout + autoplay (only applies on this page) ---- */
+body.hw{background:light-dark(#f3ede2,#0e0c09)}
+body.hw header.top{display:none}
+#v-how{max-width:640px;margin:0 auto;padding:0 0 48px;min-height:100vh;background:var(--hal)}
+#v-how .hbody{padding:8px 16px 0}
+#v-how .appbar .ttl{flex:1;font:700 20px Outfit,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-how[hidden]{display:none}
+#v-how .back{display:inline-flex;align-items:center;gap:6px;color:#1f1a14;text-decoration:none;font-weight:700;min-height:44px}
+#v-how h1{font-size:30px}
+#v-how .lead{font-size:16px;margin:8px 0 14px}
+.stage{margin-top:16px;display:grid;justify-items:center;gap:12px}
+.sto{display:flex;gap:4px;width:300px;max-width:100%}
+.sto i{flex:1;height:4px;border-radius:4px;background:rgba(31,26,20,.18);overflow:hidden;cursor:pointer}
+.sto i b{display:block;height:100%;width:0;background:#1f1a14;border-radius:4px}
+.sto i.done b{width:100%}
+.sto i.now b{animation:stofill var(--dur,3.2s) linear forwards}
+.sto.paused i.now b{animation-play-state:paused}
+@keyframes stofill{to{width:100%}}
+@media (prefers-reduced-motion:reduce){.sto i.now b{animation:none;width:100%}}
+#v-how .dev{position:static;order:0;width:290px;height:580px;max-width:100%}
+@media(max-width:600px){#v-how .dev{width:270px;height:540px}#v-how h1{font-size:26px}}
+.cap{width:100%;max-width:420px;min-height:84px;text-align:center;display:grid;justify-items:center;gap:2px}
+.cap .cn{font:700 13px Outfit,sans-serif;opacity:.7}
+.cap strong{font:800 22px Outfit,sans-serif}
+.cap span{font-size:15px}
+.ctl{display:flex;align-items:center;gap:10px}
+.ctl button{height:52px;min-width:52px;border-radius:999px;border:0;display:grid;place-items:center;font-weight:700;font-size:16px}
+.ctl svg{width:22px;height:22px}
+#wprev,#wnext{background:rgba(31,26,20,.12);color:#1f1a14}
+#wplay{background:#1f1a14;color:#fff;padding:0 22px;display:flex;gap:8px;align-items:center}
+#v-how ol.walk{margin-top:22px;background:#fff8e1;border-radius:22px;padding:8px;color:#1f1a14}
+#v-how ol.walk li{padding:8px 10px}
+#v-how ol.walk li strong{font-size:16px}
+#v-how .setup{margin-top:22px}
+</style>
+<section id="v-how" class="view" hidden>
+  <div class="appbar lift">
+    <a class="ibtn" href="#home" aria-label="Back to all recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div class="ttl">How to add a recipe</div>
+  </div>
+  <div class="hbody">
+  <p class="lead">Watch Mohsin save Ammi's karahi voice note straight from WhatsApp.</p>
+  <div class="plat" role="group" aria-label="Phone type"><button type="button" data-p="android" id="pa">Android</button><button type="button" data-p="ios" id="pi">iPhone</button></div>
+  <div class="stage">
+    <div class="sto" id="sto" aria-hidden="true"></div>
+    <div class="cap" aria-live="polite"><span class="cn" id="capn"></span><strong id="capt"></strong><span id="capd"></span></div>
+    <div class="dev" aria-label="Phone showing the current step"><div class="scr" id="scr"></div></div>
+    <div class="ctl">
+      <button type="button" id="wprev" aria-label="Previous step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" id="wplay"></button>
+      <button type="button" id="wnext" aria-label="Next step"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+  <div class="setup" id="setup"></div>
+  </div>
+</section>
+
+<!-- ============ PLAYER, COOK MODE, DIALOGS ============ -->
+<style>
+#player{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:60;width:min(560px,calc(100% - 24px));background:#1f1a14;color:#fff;border-radius:18px;padding:10px 12px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;box-shadow:0 16px 40px -12px rgba(0,0,0,.5)}
+#player[hidden]{display:none}
+#player button{border:0;background:var(--hal);color:#1f1a14;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+#player #pclose{background:none;color:#fff}
+#plabel{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#plabel small{display:block;color:#bfb4a2;font-weight:400}
+.seek{position:relative;height:36px;margin:4px 11px 0;cursor:pointer;touch-action:none}
+.seek:focus-visible{outline:2px solid var(--hal);outline-offset:2px;border-radius:6px}
+.prog{position:absolute;left:0;right:0;top:15px;height:6px;background:#3d342a;border-radius:6px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--hal)}
+#marks button{position:absolute;top:7px;width:22px;height:22px;margin-left:-11px;padding:0;border-radius:50%;border:2px solid #1f1a14;background:#f4b400;color:#1f1a14;font:800 11px/1 Outfit,sans-serif;display:grid;place-items:center;z-index:2}
+#marks button.past{background:#3d342a;color:#f4b400;border-color:#f4b400}
+#marks button.cur{transform:scale(1.25)}
+.knob{position:absolute;top:10px;width:16px;height:16px;margin-left:-8px;z-index:1;border-radius:50%;background:#fff;box-shadow:0 0 0 3px var(--hal);pointer-events:none}
+#cookv{position:fixed;inset:0;z-index:50;background:#1f1a14;color:#fff8e6;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#cookv[hidden]{display:none}
+#cookv .ct{display:flex;align-items:center;gap:12px;padding:14px max(5vw,16px)}
+#cookv .ct b{font:700 18px Outfit,sans-serif}
+#cookv .ct .n{margin-left:auto;color:#bfb4a2}
+#cookv .x{border:0;background:#3d342a;color:#fff;width:44px;height:44px;border-radius:50%}
+#cookv .cs{overflow:auto;padding:4vh max(6vw,16px);display:flex;flex-direction:column;justify-content:center;max-width:1000px;margin:0 auto;width:100%}
+#cookv .big{font:600 clamp(26px,4.4vw,44px)/1.25 Outfit,sans-serif}
+#cookv .big .ro{color:#f4b400;font-size:.8em;margin-top:12px}
+#cookv .tip{background:#2f271e;color:#fff8e6;font-size:18px;margin-top:18px}
+#cookv .chip{background:#2f271e;border-color:#4a3f33;color:#fff;font-size:16px;min-height:44px}
+#cookv .chip .t{color:#bfb4a2}
+#cookv .cn{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px max(5vw,16px) 22px}
+body:has(#cookv:not([hidden])) #player{bottom:120px}
+#cookv .cn button{min-height:64px;border-radius:18px;border:0;font:700 20px Outfit,sans-serif}
+#prev{background:#3d342a;color:#fff}#next{background:var(--hal);color:#1f1a14}
+.dots{display:flex;gap:6px;justify-content:center;padding-bottom:4px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#4a3f33}.dots i.on{background:#f4b400}
+dialog{border:0;border-radius:22px;padding:24px;max-width:440px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:rgba(20,15,10,.55)}
+dialog h3{font-size:24px;margin-bottom:8px}
+dialog ul{padding-left:20px;margin:10px 0 16px}
+.okbtn{min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--hal);color:#1f1a14;font-weight:700}
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:14px 0 4px;max-height:60vh;overflow:auto}
+.people button{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 14px;border-radius:16px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:18px;text-align:left}
+.people button[aria-pressed=true]{border-color:var(--ink);background:var(--soft)}
+.people .av{width:36px;height:36px;font-size:15px}
+.people small{margin-left:auto;font-weight:400;font-size:14px;color:var(--mute)}
+</style>
+<div id="player" hidden>
+  <button id="pp" type="button" aria-label="Pause"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+  <div><div id="plabel"></div><div class="seek" id="seek" role="slider" tabindex="0" aria-label="Playback position" aria-valuemin="0"><div class="prog"><i id="pbar"></i></div><div id="marks"></div><span class="knob" id="knob"></span></div></div>
+  <button id="pclose" type="button" aria-label="Close player">✕</button>
+</div>
+
+<div id="cookv" hidden role="dialog" aria-label="Cooking mode">
+  <div class="ct"><button class="x" id="cx" type="button" aria-label="Exit cooking mode">✕</button><b id="ctitle">Chicken Karahi</b><span class="n" id="cn"></span></div>
+  <div class="cs" id="cs"></div>
+  <div><div class="dots" id="dots"></div><div class="cn"><button id="prev" type="button">Back</button><button id="next" type="button">Next step</button></div></div>
+</div>
+
+<dialog id="whodlg" class="bsheet">
+  <div class="grab"></div>
+  <div class="whoname" id="whoname"></div>
+  <p class="note" style="margin:6px 0 12px">Your hearts, stars, notes and amounts are saved under your name.</p>
+  <div class="acct">
+    <button type="button" id="whopush">🔔 Turn on notifications</button>
+    <button type="button" id="whoshort">📲 Set up sharing on iPhone</button>
+    <a href="#how" onclick="document.getElementById('whodlg').close()">❓ How adding works</a>
+    <a href="/api/logout">↩ Sign out on this device</a>
+  </div>
+  <div style="margin-top:12px"><button type="button" class="okbtn" id="whoclose">Close</button></div>
+</dialog>
+
+<style>
+#adddlg form{display:grid;gap:12px;margin-top:12px}
+#adddlg label{font-weight:600;font-size:15px;display:grid;gap:4px}
+#adddlg input,#adddlg textarea{border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);font-size:16px;min-height:44px}
+#adddlg textarea{min-height:80px;resize:vertical}
+#adddlg .row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#adddlg .ghost{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:600}
+#adddlg a{color:inherit}
+#adddlg .impbox{background:var(--soft);border-radius:14px;padding:12px;font-size:15px;display:grid;gap:8px;justify-items:start}
+#impdlg{max-width:560px;padding:0;overflow:hidden}
+#impdlg .ih{background:var(--hal);color:#1f1a14;padding:20px 22px 16px}
+#impdlg .ih h3{margin:0 0 4px}
+#impdlg .ih p{margin:0;font-size:15px}
+#implist{max-height:52vh;overflow:auto;padding:8px 14px;display:grid;gap:4px;background:#efeae2;color:#111b21}
+#implist label{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:start;padding:6px 8px;border-radius:12px;cursor:pointer}
+#implist label.on{background:rgba(244,180,0,.25)}
+#implist input{width:22px;height:22px;margin-top:6px;accent-color:#1f1a14}
+#implist .bb{background:#fff;border-radius:10px;padding:6px 9px;box-shadow:0 1px .5px rgba(0,0,0,.13);font-size:15px}
+#implist .bb b{display:block;font-size:12px;color:#c62d1f}
+#implist .bb small{color:#667781;font-size:11px;margin-left:6px}
+#implist .day{justify-self:center;background:#fff;border-radius:8px;padding:2px 10px;font-size:12px;color:#667781;margin:6px 0}
+#impdlg .if{padding:14px 22px 20px;display:grid;gap:12px}
+#impdlg .if label{font-weight:600;font-size:15px;display:grid;gap:4px}
+#impdlg .if input[type=text]{border:1.5px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;background:var(--bg);font-size:16px}
+#impdlg .row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#impdlg .ghost{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:600}
+#impok{display:none;background:var(--soft);border-radius:12px;padding:10px 12px;font-weight:600}
+#addok{display:none;background:var(--soft);border-radius:12px;padding:10px 12px;font-weight:600}
+</style>
+<dialog id="msgdlg"><h3>Messages</h3><p class="note" id="msgby" style="margin:0 0 10px"></p><div class="msgsrc" id="msglist"></div><div style="margin-top:14px"><button type="button" class="okbtn" id="msgclose">Close</button></div></dialog>
+
+<dialog id="adddlg">
+  <h3>Add a recipe</h3>
+  <p class="note" style="margin:0">Voice notes and messages shared together make one version. Each YouTube or Instagram video becomes its own version. Easiest from your phone: Share → Recipe Box. <a href="#how" id="addhow">See how</a>. Or add it here:</p>
+  <form id="addform">
+    <label for="alink">Paste a link<input id="alink" type="url" placeholder="YouTube, Instagram, TikTok, a blog…"></label>
+    <label for="afile">Or upload files<input id="afile" type="file" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label>
+    <label for="atext">Or type / paste the recipe<textarea id="atext" placeholder="Ammi ne bataya: 1 kg chicken, 4 tamatar…"></textarea></label>
+    <div id="addok">Got it. Working on it, it'll show up on your list in about 30 seconds.</div>
+    <div class="row"><button type="button" class="ghost" id="addclose">Close</button><button class="okbtn" type="submit">Add recipe</button></div>
+  </form>
+</dialog>
+
+
+<!-- ============ GOT IT (after sharing) ============ -->
+<style>
+body.gv header.top{display:none}
+body.gv{background:light-dark(#f3ede2,#0e0c09)}
+#v-got,#v-login{max-width:640px;margin:0 auto;min-height:100vh;background:var(--bg);display:flex;flex-direction:column}
+#v-got[hidden],#v-login[hidden]{display:none}
+#v-got .appbar .ttl{flex:1;font:700 20px Outfit,sans-serif}
+.ghd{background:var(--hal);color:#1f1a14;padding:10px 18px 20px}
+.ghd b{font:800 28px/1.1 Outfit,sans-serif;display:block}
+.ghd span{font-size:15px}
+.gbody{padding:16px;display:grid;gap:14px;align-content:start;flex:1}
+.gcard{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
+.gcard i{width:44px;height:44px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-style:normal;font-size:20px}
+.gcard b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcard span{font-size:14px;color:var(--mute)}
+.gcard .spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--hal);animation:sp 1s linear infinite}
+#gotlist{display:grid;gap:8px}
+.gaddmore{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px dashed var(--line);font-weight:700;cursor:pointer}
+.gaddmore input{position:absolute;opacity:0;width:1px;height:1px}
+#gotwhose label{font-size:14px;color:var(--mute)}
+#gotpills{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+#gotpills button{min-height:40px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);font-weight:600}
+#gotpills button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#gotother{min-height:40px;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;background:var(--card);font-size:16px;width:160px}
+#gotpush{min-height:48px;border-radius:14px;border:0;background:var(--soft);font-weight:700}
+.gres{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--soft);text-decoration:none;color:var(--ink)}
+.gres b{font:700 18px Outfit,sans-serif}.gres span{color:var(--mute);font-size:14px}
+.gfoot{position:sticky;bottom:0;padding:12px 16px calc(16px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line)}
+.gfoot .done{display:grid;place-items:center;width:100%;min-height:56px;border-radius:18px;border:0;background:#1f1a14;color:#fff;font:700 18px Outfit,sans-serif;text-decoration:none}
+.gfoot .done[hidden]{display:none}
+#v-login .lcard{margin:auto;padding:32px 24px;text-align:center;display:grid;gap:12px;justify-items:center}
+#v-login .lcard b.lg{display:grid;place-items:center;width:72px;height:72px;border-radius:50%;background:var(--hal);color:#1f1a14;font:800 34px Outfit,sans-serif}
+.whoname{display:flex;align-items:center;gap:12px;font-size:20px}.whoname .av{width:40px;height:40px;font-size:17px}
+.acct{display:grid;gap:4px}
+.acct button,.acct a{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 12px;border-radius:14px;border:0;background:none;color:var(--ink);font-weight:600;font-size:16px;text-decoration:none;text-align:left}
+.acct button:hover,.acct a:hover{background:var(--soft)}
+.acct [hidden]{display:none}
+#ytdlg{padding:0;width:min(900px,calc(100% - 24px));max-width:none;background:#000}
+#ytdlg .yw{position:relative;aspect-ratio:16/9}
+#ytdlg iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#ytclose{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px}
+#shdlg label{display:grid;gap:4px;font-weight:600;font-size:14px;margin-top:10px}
+#shdlg .cp{display:flex;gap:8px}
+#shdlg input{flex:1;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 10px;background:var(--bg);font-size:14px}
+#shdlg ol{padding-left:20px;font-size:15px}
+#shdlg .ghost{min-height:44px;padding:0 14px;border-radius:999px;border:1.5px solid var(--line);background:none;font-weight:700}
+</style>
+<section id="v-got" class="view" hidden>
+  <div class="appbar lift">
+    <a class="ibtn" href="#home" aria-label="Back to all recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
+    <div class="ttl">Add a recipe</div>
+  </div>
+  <div class="ghd"><b id="gotname">Got it</b><span id="gotsum"></span></div>
+  <div class="gbody">
+    <div id="gotlist"></div>
+    <div id="gotopen"><label class="gaddmore">+ Add more from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
+    <div id="gotwhose"><label>Whose recipe is it? (optional)</label>
+      <div id="gotpills"><button type="button" data-w="Ammi">Ammi</button><button type="button" data-w="Nani">Nani</button><button type="button" data-w="Dadi">Dadi</button><button type="button" data-w="Khala">Khala</button><button type="button" data-w="Phuppo">Phuppo</button><input id="gotother" placeholder="Someone else" aria-label="Someone else"></div></div>
+    <button type="button" id="gotpush" hidden>🔔 Notify me when it's ready</button>
+    <div id="gotres" style="display:grid;gap:8px"></div>
+  </div>
+  <div class="gfoot"><button type="button" class="done" id="gotdone">Done</button><a class="done" id="gothome" href="#home" hidden>Back to recipes</a></div>
+</section>
+
+<section id="v-login" class="view" hidden>
+  <div class="lcard">
+    <b class="lg">R</b>
+    <h1 style="font-size:30px">Recipe Box</h1>
+    <p>Open your personal sign-in link on this phone to get started.<br>Ask whoever set up Recipe Box for yours.</p>
+  </div>
+</section>
+
+<dialog id="ytdlg"><button type="button" id="ytclose" aria-label="Close video">✕</button><div class="yw"><iframe id="ytframe" title="YouTube video" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div></dialog>
+
+<dialog id="shdlg" style="max-width:520px">
+  <h3>Share from iPhone</h3>
+  <p class="note" style="margin:0">iPhones don't let web apps appear in the Share menu, so you make a tiny Shortcut once. These two values are yours; don't share them.</p>
+  <label for="shurl">Address<span class="cp"><input id="shurl" readonly><button type="button" class="ghost" data-copy="shurl">Copy</button></span></label>
+  <label for="shkey">Your key<span class="cp"><input id="shkey" readonly><button type="button" class="ghost" data-copy="shkey">Copy</button></span></label>
+  <ol>
+    <li>Open <b>Shortcuts</b> → <b>+</b> → name it <b>Recipe Box</b>.</li>
+    <li>Tap ⓘ → turn on <b>Show in Share Sheet</b>; receive <b>Any</b>.</li>
+    <li>Add action <b>Get Contents of URL</b>: URL = the address above, Method <b>POST</b>, Header <code>Authorization</code> = <code>Bearer </code> + your key, Request Body <b>Form</b>, field <code>media</code> (File) = <b>Shortcut Input</b>.</li>
+    <li>Add <b>Show Notification</b> "Sent to Recipe Box".</li>
+  </ol>
+  <p class="note">Links and text work too: add a second field <code>text</code> (Text) = Shortcut Input. Files over 4 MB (long videos) need the Add button in the app.</p>
+  <button type="button" class="okbtn" id="shclose">Done</button>
+</dialog>
+
+<audio id="aud" preload="metadata"></audio>
+<script src="/app.js"></script>
+</body>
+</html>
