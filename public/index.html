@@ -302,6 +302,7 @@ body.l-both .ro{display:block;color:var(--mute);font-size:.94em;margin-top:2px}
     <a class="ibtn" href="#home" aria-label="Back to all recipes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a>
     <div class="apptitle">Chicken Karahi</div>
     <button class="langbtn" id="langbtn" type="button" aria-label="Choose language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h9M8.5 3v2M6 5c0 4 3 7 6 8M11 5c0 4-3 7-6 8M13 21l4-10 4 10M14.5 17.5h5"/></svg><span id="langlbl">Both</span></button>
+    <button class="ibtn" id="morebtn" type="button" aria-label="Edit or delete"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button>
   </div>
   <div class="ph" id="ph"><img id="phimg" alt="Photo of the dish" hidden><div class="phempty" id="phempty"></div><span class="phby" id="phby" hidden></span><label class="phbtn" for="phfile"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="phlbl">Add photo</span><input type="file" id="phfile" accept="image/*"></label></div>
   <div class="rtitle"><h1 id="rh1">Chicken Karahi</h1><div class="byrow"><div class="vby" id="vby"></div></div>
@@ -706,6 +707,63 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
   <p class="note">Links and text work too: add a second field <code>text</code> (Text) = Shortcut Input. Files over 4 MB (long videos) need the Add button in the app.</p>
   <button type="button" class="okbtn" id="shclose">Done</button>
 </dialog>
+
+<dialog id="moredlg" class="bsheet">
+  <div class="grab"></div>
+  <h3 style="margin:0 4px 8px" id="moreh">This version</h3>
+  <p class="note" id="morenot" style="margin:0 4px 10px" hidden></p>
+  <div class="acct" id="moreown">
+    <button type="button" id="moreedit">✏️ Edit recipe</button>
+    <button type="button" id="morere">🔄 Rewrite from the voice notes &amp; messages</button>
+    <button type="button" id="moredel" class="danger">🗑 Delete this version</button>
+  </div>
+  <div style="margin-top:12px"><button type="button" class="okbtn" id="moreclose">Close</button></div>
+</dialog>
+
+<dialog id="editdlg">
+  <div class="appbar lift">
+    <button class="ibtn" type="button" id="editx" aria-label="Close without saving"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="ttl">Edit recipe</div>
+    <button class="okbtn" type="button" id="editsave">Save</button>
+  </div>
+  <div class="ebody">
+    <label>Dish name<input id="etitle" placeholder="Chicken Karahi"></label>
+    <label>Dish name in Roman Urdu<input id="etitler" placeholder="optional"></label>
+    <label>Version name<input id="elabel" placeholder="e.g. Ammi's way"></label>
+    <h2>Ingredients</h2>
+    <div id="eings"></div>
+    <button type="button" class="eadd" id="eaddi">+ Add ingredient</button>
+    <h2>Steps</h2>
+    <div id="esteps"></div>
+    <button type="button" class="eadd" id="eadds">+ Add step</button>
+  </div>
+</dialog>
+<style>
+#moreown[hidden]{display:none}
+.acct .danger{color:#c62d1f}
+.acct .danger.sure{background:#c62d1f;color:#fff}
+#editdlg{width:100%;max-width:640px;height:100%;max-height:100%;margin:0 auto;padding:0;border-radius:0;background:var(--bg)}
+#editdlg .appbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;background:var(--bg);border-bottom:1px solid var(--line)}
+#editdlg .ttl{flex:1;font:700 20px Outfit,sans-serif}
+.ebody{padding:16px 16px 48px;display:grid;gap:12px}
+.ebody h2{font-size:20px;margin:14px 0 0}
+.ebody label{display:grid;gap:4px;font-weight:600;font-size:14px;color:var(--mute)}
+.ebody input,.ebody textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:9px 11px;background:var(--card);color:var(--ink);font:inherit;font-size:16px}
+.ebody textarea{resize:vertical;min-height:64px}
+.erow{display:grid;grid-template-columns:82px minmax(0,1fr) 40px;gap:8px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px}
+.erow.st{grid-template-columns:28px minmax(0,1fr) 40px}
+.erow .en2{display:grid;gap:6px}
+.erow .ero{font-size:15px;color:var(--mute)}
+.erow .enum{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--hal);color:#1f1a14;font-size:14px}
+.erow .emv{display:grid;gap:4px}
+.erow button{width:40px;height:40px;border-radius:12px;border:0;background:var(--soft);color:var(--ink);font-size:16px}
+.erow [data-x]{color:#c62d1f}
+.eadd{min-height:48px;border-radius:14px;border:1.5px dashed var(--line);background:none;color:var(--ink);font-weight:700}
+#eings,#esteps{display:grid;gap:8px;counter-reset:st}
+.gerr{display:flex;gap:10px;flex-wrap:wrap}
+.gerr .ghostb{min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid var(--line);background:none;color:var(--ink);font-weight:700}
+.rc .xdis{position:absolute;top:8px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);color:var(--ink);font-size:16px}
+</style>
 
 <audio id="aud" preload="metadata"></audio>
 <script src="/app.js"></script>

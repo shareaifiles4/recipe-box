@@ -76,7 +76,7 @@ const renderGrid=()=>{
   const q=$('q').value.toLowerCase().trim();
   const list=ST.dishes.filter(d=>(filter==='all'||favOf(filter,d.id))&&(!q||[d.title,d.title_roman,...(d.aliases||[]),...d.versions.map(v=>v.label+' '+nameOf(v.by))].join(' ').toLowerCase().includes(q)));
   const busy=filter==='all'&&!q?ST.batches.filter(b=>b.status!=='error').map(b=>`<a class="rc busy" href="#got/${b.id}"><div class="spin"></div><div><h3>Working on it…</h3><div class="ro">${b.items} item${b.items===1?'':'s'} you shared</div></div></a>`).join('')
-    +ST.batches.filter(b=>b.status==='error').map(b=>`<a class="rc busy" href="#got/${b.id}"><div>⚠️</div><div><h3>Couldn't finish</h3><div class="ro">Tap to see what happened</div></div></a>`).join(''):'';
+    +ST.batches.filter(b=>b.status==='error').map(b=>`<div class="rc busy" data-href="#got/${b.id}"><div>⚠️</div><div><h3>Couldn't finish</h3><div class="ro">Tap to try again</div></div><button type="button" class="xdis" data-dis="${b.id}" aria-label="Remove this">✕</button></div>`).join(''):'';
   $('grid').innerHTML=busy+list.map(d=>{
     const ranked=rankFor(meId(),d.versions);
     const ver=filter!=='all'?favOf(filter,d.id):ranked[0];
@@ -97,6 +97,8 @@ $('plist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)
 $('pq').addEventListener('input',renderFilters);
 document.addEventListener('click',e=>{if(!$('pmenu').hidden&&e.target.isConnected&&!e.target.closest('#pmenu,#filters')){$('pmenu').hidden=true;renderFilters()}});
 $('grid').addEventListener('click',async e=>{
+  const x=e.target.closest('[data-dis]');
+  if(x){try{await api(`batch/${x.dataset.dis}/dismiss`,{body:{}});await loadState();renderGrid()}catch(err){oops(err)}return}
   const h=e.target.closest('.heart');
   if(h){const d=ST.dishes.find(x=>x.id===+h.dataset.d),cur=favOf(meId(),d.id);
     try{await api('fav',{body:{dish_id:d.id,version_id:cur?null:rankFor(meId(),d.versions)[0]}});await loadState();renderFilters();renderGrid()}catch(err){oops(err)}return}
@@ -194,6 +196,58 @@ $('ings').addEventListener('change',async e=>{const i=e.target.closest('input[da
 let noteT=null;
 $('notes').addEventListener('input',()=>{clearTimeout(noteT);const vid=cv,text=$('notes').value;D.notes[vid]=text;
   noteT=setTimeout(async()=>{try{await api('note',{body:{version_id:vid,text}});$('saved').textContent='Saved';setTimeout(()=>$('saved').textContent='',1500)}catch(e){oops(e)}},700)});
+
+/* edit / delete (only the person who added a version) */
+let EI=[],ES=[];
+$('morebtn').addEventListener('click',()=>{const v=V();if(!v)return;const own=v.added_by===meId();
+  $('moreh').textContent=v.label||'This version';
+  $('moreown').hidden=!own;$('morenot').hidden=own;
+  $('morenot').textContent=`${nameOf(v.added_by)} added this version, so only ${nameOf(v.added_by)} can edit or delete it.`;
+  $('morere').hidden=!(v.kind==='fam'&&versionSources(v.id).length);
+  delete $('morere').dataset.sure;$('morere').textContent='🔄 Rewrite from the voice notes & messages';
+  const del=$('moredel');del.classList.remove('sure');del.textContent=D.versions.length>1?'🗑 Delete this version':'🗑 Delete this recipe';
+  $('moredlg').showModal()});
+$('moreclose').addEventListener('click',()=>$('moredlg').close());
+$('moredlg').addEventListener('click',e=>{if(e.target===$('moredlg'))$('moredlg').close()});
+const reloadDish=async()=>{const slug=D.dish.slug;await loadState();D=null;history.replaceState(null,'','#r/'+slug+'/'+cv);await openRecipe(slug,cv)};
+$('moredel').addEventListener('click',async()=>{const del=$('moredel');
+  if(!del.classList.contains('sure')){del.classList.add('sure');del.textContent='Tap again to delete for everyone (can’t be undone)';return}
+  const slug=D.dish.slug;
+  try{const r=await api(`version/${cv}/delete`,{body:{}});$('moredlg').close();toast('Deleted');await loadState();D=null;
+    if(r.dish_gone){location.hash='home'}else{history.replaceState(null,'','#r/'+slug);await openRecipe(slug,0)}}catch(e){oops(e)}});
+$('morere').addEventListener('click',async()=>{const b=$('morere');
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again: your edits to this version will be replaced';return}
+  delete b.dataset.sure;b.textContent='Rewriting…';b.disabled=true;
+  try{await api(`version/${cv}/rebuild`,{body:{}});$('moredlg').close();await reloadDish();toast('Rewritten from the sources')}catch(e){oops(e)}
+  finally{b.disabled=false;b.textContent='🔄 Rewrite from the voice notes & messages'}});
+
+const qtyOf=x=>[x.qty,x.unit].filter(Boolean).join(' ');
+const ingRow=(x,i)=>`<div class="erow" data-i="${i}"><input class="eq" value="${esc(qtyOf(x))}" placeholder="Amount" aria-label="Amount"><div class="en2"><input class="een" value="${esc(x.name_en||'')}" placeholder="Ingredient (English)" aria-label="Ingredient in English"><input class="ero" value="${esc(x.name_roman||'')}" placeholder="Roman Urdu" aria-label="Ingredient in Roman Urdu"></div><button type="button" data-x aria-label="Remove ingredient">✕</button></div>`;
+const stepRow=(st,i)=>`<div class="erow st" data-i="${i}"><b class="enum"></b><div class="en2"><textarea class="een" rows="2" placeholder="Step in English" aria-label="Step in English">${esc(st.en||'')}</textarea><textarea class="ero" rows="2" placeholder="Roman Urdu" aria-label="Step in Roman Urdu">${esc(st.roman||'')}</textarea></div><div class="emv"><button type="button" data-up aria-label="Move up">↑</button><button type="button" data-down aria-label="Move down">↓</button><button type="button" data-x aria-label="Remove step">✕</button></div></div>`;
+const numberSteps=()=>$('esteps').querySelectorAll('.enum').forEach((b,i)=>b.textContent=i+1);
+$('moreedit').addEventListener('click',()=>{const v=V(),data=v.data||{};$('moredlg').close();
+  EI=data.ingredients||[];ES=data.steps||[];
+  $('etitle').value=D.dish.title||'';$('etitler').value=D.dish.title_roman||'';$('elabel').value=v.label||'';
+  $('eings').innerHTML=EI.map(ingRow).join('');$('esteps').innerHTML=ES.map(stepRow).join('');numberSteps();
+  $('editdlg').showModal();$('editdlg').scrollTop=0});
+$('eaddi').addEventListener('click',()=>{$('eings').insertAdjacentHTML('beforeend',ingRow({},-1));$('eings').lastElementChild.querySelector('.een').focus()});
+$('eadds').addEventListener('click',()=>{$('esteps').insertAdjacentHTML('beforeend',stepRow({},-1));numberSteps();$('esteps').lastElementChild.querySelector('.een').focus()});
+$('editdlg').addEventListener('click',e=>{const r=e.target.closest('.erow');if(!r)return;
+  if(e.target.closest('[data-x]'))r.remove();
+  else if(e.target.closest('[data-up]')&&r.previousElementSibling)r.parentNode.insertBefore(r,r.previousElementSibling);
+  else if(e.target.closest('[data-down]')&&r.nextElementSibling)r.parentNode.insertBefore(r.nextElementSibling,r);
+  else return;numberSteps()});
+$('editx').addEventListener('click',()=>$('editdlg').close());
+$('editsave').addEventListener('click',async()=>{
+  const rows=(box,src,step)=>[...box.querySelectorAll('.erow')].map(r=>{const o={...(src[+r.dataset.i]||{})};
+    const en=r.querySelector('.een').value.trim(),ro=r.querySelector('.ero').value.trim();
+    if(step){o.en=en;o.roman=ro}else{o.name_en=en;o.name_roman=ro;const q=r.querySelector('.eq').value.trim();if(q!==qtyOf(o)){o.qty=q;o.unit=''}}
+    return o});
+  if(!$('etitle').value.trim()){$('etitle').focus();return toast('Give the dish a name')}
+  const btn=$('editsave');btn.disabled=true;btn.textContent='Saving…';
+  try{await api(`version/${cv}`,{body:{dish_title:$('etitle').value,dish_title_roman:$('etitler').value,label:$('elabel').value,
+      ingredients:rows($('eings'),EI,false),steps:rows($('esteps'),ES,true)}});
+    $('editdlg').close();await reloadDish();toast('Saved')}catch(e){oops(e)}finally{btn.disabled=false;btn.textContent='Save'}});
 
 /* language */
 const setLang=l=>{document.body.classList.remove('l-en','l-ro','l-both');document.body.classList.add('l-'+l);
@@ -317,7 +371,7 @@ const renderGot=b=>{
   $('gotres').innerHTML=b.status==='done'?[...(b.result?.versions||[]).map(v=>`<a class="gres" href="#r/${esc(v.slug)}/${v.id}"><b>${esc(v.title)}</b><span>${v.new_dish?'New recipe':'New version'} · ${esc(v.label)}</span></a>`),
       ...(b.result?.duplicates||[]).map(v=>`<div class="gres"><b>${esc(v.title)}</b><span>Already in Recipe Box, saved to your list</span></div>`),
       b.result?.skipped?`<p class="note">Skipped ${b.result.skipped} item(s) that didn't look like cooking.</p>`:''].join('')||'<p class="note">Nothing in there looked like a recipe.</p>'
-    :b.status==='error'?`<p class="note">${esc(b.error||'')}</p>`:'';
+    :b.status==='error'?`<p class="note">Something went wrong while writing the recipe. You can try again, or remove this.</p><div class="gerr"><button type="button" class="okbtn" data-gretry>Try again</button><button type="button" class="ghostb" data-gdis>Remove this</button></div><p class="note" style="font-size:13px">${esc(b.error||'')}</p>`:'';
   $('gotdone').hidden=b.status!=='open';$('gothome').hidden=b.status==='open'||b.status==='finalizing';
   store.set('rb-open-batch',b.status==='open'?b.id:null);
   clearTimeout(gotTimer);if(!$('v-got').hidden&&(b.status==='open'||b.status==='finalizing'||b.items.some(i=>i.status==='pending'||i.status==='extracting')))gotTimer=setTimeout(()=>refreshGot(),2500)};
@@ -329,6 +383,9 @@ const openGot=async id=>{
 $('gotpills').addEventListener('click',async e=>{const p=e.target.closest('[data-w]');if(!p)return;const w=p.classList.contains('on')?'':p.dataset.w;
   try{renderGot(await api('batch/'+gotId,{body:{whose:w}}))}catch(err){oops(err)}});
 $('gotother').addEventListener('change',async()=>{try{renderGot(await api('batch/'+gotId,{body:{whose:$('gotother').value}}))}catch(err){oops(err)}});
+$('gotres').addEventListener('click',async e=>{
+  if(e.target.closest('[data-gretry]')){try{await api(`batch/${gotId}/retry`,{body:{}});refreshGot()}catch(err){oops(err)}}
+  if(e.target.closest('[data-gdis]')){try{await api(`batch/${gotId}/dismiss`,{body:{}});ST=null;location.hash='home'}catch(err){oops(err)}}});
 $('gotdone').addEventListener('click',async()=>{try{await api(`batch/${gotId}/done`,{body:{}});refreshGot()}catch(e){oops(e)}});
 $('gotadd').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   try{await uploadAll({files},gotId);refreshGot()}catch(err){oops(err)}});

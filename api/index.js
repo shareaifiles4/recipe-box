@@ -5,10 +5,10 @@ import crypto from 'node:crypto';
 import { q, q1 } from '../lib/db.js';
 import { personFromRequest, sessionCookie } from '../lib/auth.js';
 import { send, redirect, readJson, readRaw, readMultipart, guessMime, kindForMime, extFor, splitShared } from '../lib/http.js';
-import { putObject, signedGetUrl, signedPutUrl } from '../lib/storage.js';
+import { putObject, signedGetUrl, signedPutUrl, deleteObject } from '../lib/storage.js';
 import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, BATCH_MINUTES } from '../lib/pipeline.js';
 
-export const APP_VERSION = '1.00';
+export const APP_VERSION = '1.01';
 const bg = p => { const safe = p.catch(e => console.error('background job failed:', e)); try { waitUntil(safe); } catch {} return safe; };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -55,6 +55,17 @@ export default async function handler(req, res) {
       if (!b) throw fail(404, 'Not found');
       if (M === 'GET') return send(res, 200, await batchView(b));
       if (parts[2] === 'done' && M === 'POST') { bg(finalizeBatch(id)); return send(res, 200, { ok: true }); }
+      if (parts[2] === 'retry' && M === 'POST') {
+        if (b.status !== 'error') throw fail(409, 'Nothing to try again.');
+        await q(`UPDATE sources SET status='pending', error=NULL WHERE batch_id=$1 AND status IN ('error','extracting')`, [id]);
+        await q(`UPDATE batches SET status='open', error=NULL, updated_at=now() WHERE id=$1`, [id]);
+        bg(finalizeBatch(id));
+        return send(res, 200, { ok: true });
+      }
+      if (parts[2] === 'dismiss' && M === 'POST') {
+        await q(`UPDATE batches SET status='done', updated_at=now() WHERE id=$1 AND status='error'`, [id]);
+        return send(res, 200, { ok: true });
+      }
       if (M === 'POST') {
         const body = await readJson(req);
         if ('whose' in body) await q('UPDATE batches SET whose=$2 WHERE id=$1', [id, (body.whose || '').trim().slice(0, 40) || null]);
@@ -112,6 +123,7 @@ export default async function handler(req, res) {
       const base = process.env.PUBLIC_URL || `https://${req.headers.host}`;
       return send(res, 200, { token: p.token, share_url: `${base}/api/share` });
     }
+    if (parts[0] === 'version' && M === 'POST') return await editVersion(req, res, me, Number(parts[1]), parts[2]);
     if (parts[0] === 'rebuild' && M === 'POST') { bg(composeVersion(Number(parts[1]))); return send(res, 200, { ok: true }); }
     if (route === 'push/subscribe' && M === 'POST') {
       const { sub } = await readJson(req);
@@ -231,6 +243,47 @@ async function dish(me, slug) {
     notes: Object.fromEntries(notes.map(n => [n.version_id, n.text])),
     amounts: amounts.reduce((a, r) => ((a[r.version_id] ||= {})[r.k] = r.v, a), {}),
   };
+}
+
+// Edit or delete a version. Only the person who added it may.
+async function editVersion(req, res, me, vid, action) {
+  const v = await q1('SELECT * FROM versions WHERE id=$1', [vid]);
+  if (!v) throw fail(404, 'Version not found');
+  if (v.added_by !== me.id) {
+    const who = await q1('SELECT name FROM people WHERE id=$1', [v.added_by]);
+    throw fail(403, `Only ${who?.name || 'the person who added it'} can change this version.`);
+  }
+  if (action === 'delete') {
+    const keys = new Set([v.photo_key, ...(await q('SELECT media_key FROM sources WHERE version_id=$1', [vid])).map(s => s.media_key)].filter(Boolean));
+    await q('DELETE FROM sources WHERE version_id=$1', [vid]);
+    await q('DELETE FROM versions WHERE id=$1', [vid]);
+    const left = await q1('SELECT MIN(id) AS id FROM versions WHERE dish_id=$1', [v.dish_id]);
+    if (!left?.id) await q('DELETE FROM dishes WHERE id=$1', [v.dish_id]);
+    else await q('UPDATE favs SET version_id=$2 WHERE dish_id=$1 AND version_id IS NULL', [v.dish_id, left.id]);
+    bg(Promise.all([...keys].map(k => deleteObject(k).catch(e => console.error('delete file', k, e.message)))));
+    return send(res, 200, { ok: true, dish_gone: !left?.id });
+  }
+  if (action === 'rebuild') { await composeVersion(vid); return send(res, 200, { ok: true }); }
+
+  const body = await readJson(req);
+  const s = (x, n = 300) => String(x ?? '').trim().slice(0, n);
+  const data = { ...(v.data || {}) };
+  if (Array.isArray(body.ingredients)) data.ingredients = body.ingredients.slice(0, 100).map(i => ({
+    name_en: s(i.name_en, 120), name_roman: s(i.name_roman, 120), qty: s(i.qty, 40), unit: s(i.unit, 30),
+    ...(i.group ? { group: s(i.group, 60) } : {}), ...(i.vague ? { vague: true, note_en: s(i.note_en), note_roman: s(i.note_roman) } : {}),
+  })).filter(i => i.name_en || i.name_roman);
+  if (Array.isArray(body.steps)) data.steps = body.steps.slice(0, 80).map(st => ({
+    en: s(st.en, 1000), roman: s(st.roman, 1000),
+    ...(st.tip_en || st.tip_roman ? { tip_en: s(st.tip_en, 500), tip_roman: s(st.tip_roman, 500) } : {}),
+    refs: (Array.isArray(st.refs) ? st.refs : []).slice(0, 10).map(r => ({ source_id: Number(r.source_id), t: r.t == null ? null : Number(r.t) }))
+      .filter(r => Number.isFinite(r.source_id)),
+  })).filter(st => st.en || st.roman);
+  const label = body.label != null ? s(body.label, 60) || v.label : v.label;
+  await q('UPDATE versions SET data=$2, label=$3, updated_at=now() WHERE id=$1', [vid, JSON.stringify(data), label]);
+  if (body.dish_title != null && s(body.dish_title, 80)) {
+    await q('UPDATE dishes SET title=$2, title_roman=$3, updated_at=now() WHERE id=$1', [v.dish_id, s(body.dish_title, 80), s(body.dish_title_roman, 80) || null]);
+  }
+  return send(res, 200, { ok: true });
 }
 
 async function addPerson(req, res) {
