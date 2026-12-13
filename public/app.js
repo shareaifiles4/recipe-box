@@ -303,14 +303,15 @@ const numberSteps=()=>$('esteps').querySelectorAll('.enum').forEach((b,i)=>b.tex
 // ---- "What was shared" in the edit screen
 let ESRC=[],ENEW=[];
 const FILEACC='audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a';
-const srcChanged=()=>ESRC.some(r=>r.del||r.rep||(r.s.kind==='text'&&r.text!==r.s.text))||ENEW.some(n=>n.file||n.text.trim());
+const srcChanged=()=>ESRC.some(r=>r.del||r.rep||(r.s.kind==='text'&&r.text!==r.s.text)||r.screen!==(r.s.hint==='screen'))||ENEW.some(n=>n.file||n.text.trim());
+const canScreen=s=>s.kind==='video'||(s.kind==='link'&&!!s.youtube_id);
 const renderESrc=()=>{
   $('esrc').innerHTML=ESRC.map((r,i)=>{const s=r.s,lbl=esc(srcLabel(s));
     if(r.del)return `<div class="esrc gone" data-i="${i}"><div class="eh"><span><b>${lbl}</b> will be removed</span><button type="button" data-sundo>Undo</button></div></div>`;
     if(s.kind==='text')return `<div class="esrc" data-i="${i}"><div class="eh"><b>${lbl}</b><span></span><button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div><textarea data-stext rows="4">${esc(r.text)}</textarea></div>`;
     const info=s.seconds?mmss(s.seconds):s.title||s.name||s.url||'';
     const canRep=s.kind!=='link';
-    return `<div class="esrc" data-i="${i}"><div class="eh">${srcIcon(s)}<b>${lbl}</b>${r.rep?`<em>→ ${esc(r.rep.name||'new file')}</em>`:`<span>${esc(info)}</span>`}${canRep?`<label class="ebtn">${r.rep?'Change':'Replace'}<input type="file" data-srep accept="${FILEACC}" hidden></label>`:''}<button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div>${s.img&&!r.rep?`<img src="${esc(s.img)}" alt="">`:''}</div>`}).join('')+
+    return `<div class="esrc" data-i="${i}"><div class="eh">${srcIcon(s)}<b>${lbl}</b>${r.rep?`<em>→ ${esc(r.rep.name||'new file')}</em>`:`<span>${esc(info)}</span>`}${canRep?`<label class="ebtn">${r.rep?'Change':'Replace'}<input type="file" data-srep accept="${FILEACC}" hidden></label>`:''}<button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div>${s.img&&!r.rep?`<img src="${esc(s.img)}" alt="">`:''}${canScreen(s)&&!r.rep?`<label class="escreen"><input type="checkbox" data-sscreen ${r.screen?'checked':''}><span>🎵 Only music + text on screen (read the text instead of listening)</span></label>`:''}</div>`}).join('')+
   ENEW.map((n,j)=>n.file?`<div class="esrc new" data-n="${j}"><div class="eh"><b>New</b><em>${esc(n.file.name||'file')}</em><button type="button" data-ndel aria-label="Remove">✕</button></div></div>`
     :`<div class="esrc new" data-n="${j}"><div class="eh"><b>${n.link?'New link':'New message'}</b><span></span><button type="button" data-ndel aria-label="Remove">✕</button></div><textarea data-ntext rows="${n.link?2:3}" placeholder="${n.link?'Paste the YouTube, Instagram, TikTok or website link':'Paste or type the message'}">${esc(n.text)}</textarea></div>`).join('')||'<p class="note">Nothing here yet.</p>';
   $('erewrow').hidden=!srcChanged()};
@@ -318,7 +319,8 @@ $('esrc').addEventListener('input',e=>{const r=e.target.closest('[data-i]'),n=e.
   if(e.target.matches('[data-stext]')&&r)ESRC[+r.dataset.i].text=e.target.value;
   if(e.target.matches('[data-ntext]')&&n)ENEW[+n.dataset.n].text=e.target.value;
   $('erewrow').hidden=!srcChanged()});
-$('esrc').addEventListener('change',e=>{if(!e.target.matches('[data-srep]'))return;const r=e.target.closest('[data-i]');const f=e.target.files[0];if(f){ESRC[+r.dataset.i].rep=f;renderESrc()}});
+$('esrc').addEventListener('change',e=>{if(e.target.matches('[data-sscreen]')){const r=e.target.closest('[data-i]');ESRC[+r.dataset.i].screen=e.target.checked;$('erewrow').hidden=!srcChanged();return}
+  if(!e.target.matches('[data-srep]'))return;const r=e.target.closest('[data-i]');const f=e.target.files[0];if(f){ESRC[+r.dataset.i].rep=f;renderESrc()}});
 $('esrc').addEventListener('click',e=>{const r=e.target.closest('[data-i]'),n=e.target.closest('[data-n]');
   if(e.target.closest('[data-sdel]')&&r){ESRC[+r.dataset.i].del=true;renderESrc()}
   else if(e.target.closest('[data-sundo]')&&r){ESRC[+r.dataset.i].del=false;renderESrc()}
@@ -337,7 +339,7 @@ const addToVersion=async(vid,{files=[],texts=[]},position=null)=>{const errs=[];
   return errs};
 
 $('moreedit').addEventListener('click',()=>{const v=V(),data=v.data||{};$('moredlg').close();
-  ESRC=instrOf(v.id).items.map(({s})=>({s,text:s.text||'',del:false,rep:null}));ENEW=[];renderESrc();
+  ESRC=instrOf(v.id).items.map(({s})=>({s,text:s.text||'',del:false,rep:null,screen:s.hint==='screen'}));ENEW=[];renderESrc();
   EI=data.ingredients||[];ES=data.steps||[];
   $('etitle').value=D.dish.title||'';$('etitler').value=D.dish.title_roman||'';$('elabel').value=v.label||'';
   $('eings').innerHTML=EI.map(ingRow).join('');$('esteps').innerHTML=ES.map(stepRow).join('');numberSteps();
@@ -364,7 +366,8 @@ $('editsave').addEventListener('click',async()=>{
     if(changed){
       for(const r of ESRC){
         if(r.del||r.rep)await api(`version/${vid}/source/${r.s.id}/delete`,{body:{}});
-        else if(r.s.kind==='text'&&r.text!==r.s.text)await api(`version/${vid}/source/${r.s.id}`,{body:{text:r.text}})}
+        else if(r.s.kind==='text'&&r.text!==r.s.text)await api(`version/${vid}/source/${r.s.id}`,{body:{text:r.text}})
+        if(!r.del&&!r.rep&&r.screen!==(r.s.hint==='screen')){btn.textContent='Watching…';await api(`version/${vid}/source/${r.s.id}/hint`,{body:{hint:r.screen?'screen':null}})}}
       if(ESRC.some(r=>r.rep&&!r.del)||ENEW.some(n=>n.file))btn.textContent='Reading…';
       for(const r of ESRC)if(r.rep&&!r.del)errs.push(...await addToVersion(vid,{files:[r.rep]},r.s.position||null));
       for(const n of ENEW){if(n.file)errs.push(...await addToVersion(vid,{files:[n.file]}));else if(n.text.trim())errs.push(...await addToVersion(vid,{texts:[n.text.trim()]}))}
@@ -500,7 +503,8 @@ const renderGot=b=>{gotLast=b;
     const title=i.kind==='text'?`<b class="gtx">${esc(i.text||'Message')}</b>`:`<b>${esc(itemTitle(i))}</b>`;
     const acts=(canPlay?`<button type="button" data-gplay="${i.id}" class="${gotPlaying===i.id&&!gotAud.paused?'on':''}" aria-label="Listen">${gotPlaying===i.id&&!gotAud.paused?'❚❚':'▶'}</button>`:'')+
       (ed?`<button type="button" data-gup="${k}" ${k===0?'disabled':''} aria-label="Move up">↑</button><button type="button" data-gdown="${k}" ${k===n-1?'disabled':''} aria-label="Move down">↓</button><button type="button" data-grm="${i.id}" aria-label="Remove">✕</button>`:'');
-    return `<div class="gcard ed${gotOpenTxt.has(i.id)?' open':''}" data-id="${i.id}"><i>${ic}</i><div>${title}<span>${esc(itemSub(i))}</span></div><div class="gact">${busy?'<span class="spin"></span>':''}${acts}</div></div>`}).join('');
+    const scr=ed&&i.can_screen?`<label class="gscreen"><input type="checkbox" data-gscreen="${i.id}" ${i.hint==='screen'?'checked':''}><span><b>🎵 Only music + text on screen</b>Tick this if nobody talks in the video and the recipe is written on screen.</span></label>`:'';
+    return `<div class="gcard ed${gotOpenTxt.has(i.id)?' open':''}" data-id="${i.id}"><i>${ic}</i><div>${title}<span>${esc(itemSub(i))}</span></div><div class="gact">${busy?'<span class="spin"></span>':''}${acts}</div>${scr}</div>`}).join('');
   gotItems=b.items;
   $('gotopen').hidden=b.status!=='open';$('gotwhose').hidden=b.status!=='open'||!b.items.some(i=>i.kind!=='link');
   document.querySelectorAll('#gotpills [data-w]').forEach(p=>p.classList.toggle('on',p.dataset.w===(b.whose||'')));
@@ -518,7 +522,10 @@ const gotAud=new Audio();let gotPlaying=null,gotItems=[];const gotOpenTxt=new Se
 const gotRedraw=()=>{if(gotLast)renderGot(gotLast)};
 gotAud.addEventListener('ended',()=>{gotPlaying=null;gotRedraw()});gotAud.addEventListener('pause',gotRedraw);gotAud.addEventListener('play',gotRedraw);
 gotAud.addEventListener('error',()=>{if(gotPlaying){gotPlaying=null;toast("Couldn't play that recording here.");gotRedraw()}});
+$('gotlist').addEventListener('change',async e=>{const c=e.target.closest('[data-gscreen]');if(!c)return;
+  try{renderGot(await api(`batch/${gotId}/hint`,{body:{source_id:+c.dataset.gscreen,hint:c.checked?'screen':null}}));toast(c.checked?'Got it: reading the text on screen instead':'Back to listening to the video')}catch(err){c.checked=!c.checked;oops(err)}});
 $('gotlist').addEventListener('click',async e=>{const btn=e.target.closest('button');
+  if(e.target.closest('.gscreen'))return;
   if(!btn){const c=e.target.closest('.gcard');if(c&&c.querySelector('.gtx')){const id=+c.dataset.id;gotOpenTxt.has(id)?gotOpenTxt.delete(id):gotOpenTxt.add(id);c.classList.toggle('open')}return}
   if(btn.dataset.gplay){const id=+btn.dataset.gplay,it=gotItems.find(x=>x.id===id);
     if(gotPlaying===id){gotAud.paused?gotAud.play().catch(()=>{}):gotAud.pause();return}

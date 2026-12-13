@@ -10,7 +10,7 @@ import { extractSource } from '../lib/extract.js';
 import { testPush } from '../lib/push.js';
 import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, retryWaiting, retryVersion, aiLater, BATCH_MINUTES } from '../lib/pipeline.js';
 
-export const APP_VERSION = '1.03';
+export const APP_VERSION = '1.04';
 const bg = p => { const safe = p.catch(e => console.error('background job failed:', e)); try { waitUntil(safe); } catch {} return safe; };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -57,6 +57,16 @@ export default async function handler(req, res) {
       if (!b) throw fail(404, 'Not found');
       if (M === 'GET') return send(res, 200, await batchView(b));
       if (parts[2] === 'done' && M === 'POST') { bg(finalizeBatch(id)); return send(res, 200, { ok: true }); }
+      if (parts[2] === 'hint' && M === 'POST') {
+        if (b.status !== 'open' && b.status !== 'error') throw fail(409, 'This one is already being written.');
+        const body = await readJson(req);
+        const hint = body.hint === 'screen' ? 'screen' : null;
+        const s = await q1(`UPDATE sources SET hint=$3, status='pending', error=NULL WHERE id=$1 AND batch_id=$2 AND (kind='video' OR kind='link') RETURNING id`, [Number(body.source_id), id, hint]);
+        if (!s) throw fail(404, 'Not found');
+        await q('UPDATE batches SET updated_at=now() WHERE id=$1', [id]);
+        bg(extractPending(id));
+        return send(res, 200, await batchView(await q1('SELECT * FROM batches WHERE id=$1', [id])));
+      }
       if ((parts[2] === 'order' || parts[2] === 'remove') && M === 'POST') {
         if (b.status !== 'open' && b.status !== 'error') throw fail(409, 'This one is already being written.');
         const body = await readJson(req);
@@ -216,13 +226,14 @@ async function share(req, res, me, fromShareTarget) {
 }
 
 async function batchView(b) {
-  const srcs = await q('SELECT id, kind, url, text, mime, name, status, error, extracted, media_key FROM sources WHERE batch_id=$1 ORDER BY position, id', [b.id]);
+  const srcs = await q('SELECT id, kind, url, text, mime, name, status, error, extracted, media_key, hint FROM sources WHERE batch_id=$1 ORDER BY position, id', [b.id]);
   const dish = b.dish_id ? await q1('SELECT title FROM dishes WHERE id=$1', [b.dish_id]) : null;
   const left = Math.max(0, BATCH_MINUTES * 60 - (Date.now() - new Date(b.updated_at).getTime()) / 1000);
   return {
     id: b.id, status: b.status, whose: b.whose, dish_title: dish?.title || null, result: b.result, error: b.error, seconds_left: Math.round(left),
     items: srcs.map(s => ({ id: s.id, kind: s.kind, url: s.url, name: s.name, status: s.status, error: s.error,
-      media: s.media_key ? `/api/media/${s.id}` : null,
+      media: s.media_key ? `/api/media/${s.id}` : null, hint: s.hint || null,
+      can_screen: s.kind === 'video' || (s.kind === 'link' && /youtu\.?be/.test(s.url || '')),
       text: s.kind === 'text' ? (s.text || '').slice(0, 140) : null,
       duration: s.extracted?.duration || null, title: s.extracted?.title || null, dish_guess: s.extracted?.dish_guess || null })),
   };
@@ -254,7 +265,7 @@ async function dish(me, slug) {
       (photo_key IS NOT NULL OR photo_url IS NOT NULL) AS has_photo, (photo_key IS NULL AND photo_url IS NOT NULL) AS auto_photo
       FROM versions WHERE dish_id=$1 ORDER BY id`, [d.id]);
   const vids = versions.map(v => v.id);
-  const srcs = vids.length ? await q(`SELECT id, version_id, kind, url, text, mime, name, media_key, extracted, position FROM sources
+  const srcs = vids.length ? await q(`SELECT id, version_id, kind, url, text, mime, name, media_key, extracted, position, hint FROM sources
       WHERE version_id = ANY($1) AND status='done' ORDER BY position, id`, [vids]) : [];
   const notes = vids.length ? await q('SELECT version_id, text FROM notes WHERE person_id=$1 AND version_id = ANY($2)', [me.id, vids]) : [];
   const amounts = vids.length ? await q('SELECT version_id, k, v FROM amounts WHERE person_id=$1 AND version_id = ANY($2)', [me.id, vids]) : [];
@@ -262,7 +273,7 @@ async function dish(me, slug) {
   for (const s of srcs) {
     const e = s.extracted || {};
     sources[s.id] = {
-      id: s.id, version_id: s.version_id, kind: s.kind, mime: s.mime, url: s.url, name: s.name, position: s.position,
+      id: s.id, version_id: s.version_id, kind: s.kind, mime: s.mime, url: s.url, name: s.name, position: s.position, hint: s.hint || null,
       media: s.kind === 'audio' || s.kind === 'video' ? `/api/media/${s.id}` : null,
       img: s.kind === 'image' && s.media_key ? `/api/media/${s.id}` : null,
       read_en: s.kind === 'image' || s.kind === 'document' ? e.english || null : null,
@@ -315,6 +326,15 @@ async function editVersion(req, res, me, vid, action, sub = []) {
     if (sub[1] === 'delete') {
       await q('DELETE FROM sources WHERE id=$1', [sid]);
       if (src.media_key && src.media_key !== v.photo_key) bg(deleteObject(src.media_key).catch(() => {}));
+      return send(res, 200, { ok: true });
+    }
+    if (sub[1] === 'hint') {
+      const hint = (await readJson(req)).hint === 'screen' ? 'screen' : null;
+      await q('UPDATE sources SET hint=$2 WHERE id=$1', [sid, hint]);
+      try {
+        const ex = await extractSource({ ...src, hint });
+        await q(`UPDATE sources SET extracted=$2, error=NULL WHERE id=$1`, [sid, JSON.stringify(ex)]);
+      } catch (e) { throw fail(aiLater(e) ? 503 : 500, e.message); }
       return send(res, 200, { ok: true });
     }
     if (src.kind !== 'text') throw fail(400, 'Only messages can be edited. Replace the file instead.');

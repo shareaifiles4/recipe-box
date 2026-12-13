@@ -105,3 +105,6 @@ CREATE TABLE IF NOT EXISTS push_subs (
   endpoint   TEXT NOT NULL UNIQUE,
   sub        JSONB NOT NULL
 );
+
+-- 'screen': the video has only music, read the text on screen
+ALTER TABLE sources ADD COLUMN IF NOT EXISTS hint TEXT;
