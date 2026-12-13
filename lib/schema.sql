@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS batches (
 
 -- "Add a new version" from a recipe page: the batch goes straight to that dish.
 ALTER TABLE batches ADD COLUMN IF NOT EXISTS dish_id INT REFERENCES dishes(id) ON DELETE SET NULL;
+-- dish named before Gemini could (daily limit): renamed when the recipe is written
+ALTER TABLE dishes ADD COLUMN IF NOT EXISTS provisional BOOLEAN NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS sources (
   id          SERIAL PRIMARY KEY,

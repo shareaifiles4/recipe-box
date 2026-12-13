@@ -85,8 +85,8 @@ const renderGrid=()=>{
     const mine=!!favOf(meId(),d.id);
     return `<div class="rc" data-href="#r/${esc(d.slug)}/${ver}"><div class="dish">${pic?`<img src="${esc(pic)}" alt="" loading="lazy" style="width:100%;height:96px;object-fit:cover;border-radius:12px">`:dishArt(dishColor(d))}</div>
       <button type="button" class="heart ${mine?'on':''}" data-d="${d.id}" aria-pressed="${mine}" aria-label="${mine?'Remove from':'Add to'} my list">${I.heart}</button>
-      <h3><a href="#r/${esc(d.slug)}/${ver}" style="color:inherit;text-decoration:none">${esc(d.title)}</a></h3><div class="ro">${esc(d.title_roman||'')}</div>
-      <div class="vers">${filter!=='all'&&vrow?esc(vrow.label):(d.versions.length>1?`<b>${d.versions.length} versions</b>`:esc(d.versions[0].label))}</div></div>`}).join('')
+      <h3><a href="#r/${esc(d.slug)}/${ver}" style="color:inherit;text-decoration:none">${esc(d.title)}</a></h3>
+      <div class="vers">${vrow?.status==='waiting'?'⏳ Waiting for Gemini':filter!=='all'&&vrow?esc(vrow.label):(d.versions.length>1?`<b>${d.versions.length} versions</b>`:esc(d.versions[0].label))}</div></div>`}).join('')
     +(!list.length?`<div class="empty">${ST.dishes.length===0?'No recipes yet. Share a voice note, video or link to <b>Recipe Box</b>, or tap <b>Add recipe</b>.':filter==='all'?'Nothing matches that search.':`${filter===meId()?'You haven’t':esc(nameOf(filter))+' hasn’t'} saved anything${q?' that matches':''} yet. Tap the ♡ on any recipe to save it.`}</div>`:'');
 };
 const pickFilter=f=>{filter=f==='all'?'all':Number(f);store.set('rb-filter',filter);$('pmenu').hidden=true;renderFilters();renderGrid()};
@@ -227,10 +227,12 @@ const renderRecipe=()=>{
   // ingredients, grouped
   const amt=D.amounts[cv]||{},groups=[];
   for(const g of ings){const k=g.group||'';let grp=groups.find(x=>x.k===k);if(!grp)groups.push(grp={k,items:[]});grp.items.push(g)}
-  $('ings').innerHTML=v.status==='building'?'<p class="note">Still writing this version…</p>':groups.map(g=>`${g.k?`<div class="grp">${esc(g.k)}</div>`:''}<ul class="ings">${g.items.map(x=>{
+  const waitBox=v.status==='waiting'?`<div class="gnext"><b>⏳ Waiting for Gemini</b><span>${esc(String(data.wait_reason||'Gemini is not available right now.').replace(/^Couldn't read [^:]+: /,''))}</span><span>Ingredients and steps will be written automatically, and you'll get a notification. Everything you shared is below in Instructions.</span></div>`
+    :v.status==='error'?`<div class="gnext" style="background:light-dark(#fdecea,#3a1d1a)"><b>⚠️ Couldn't write this recipe</b><span>${esc(data.error||'')}</span><span>⋮ → Rewrite tries again.</span></div>`:'';
+  $('ings').innerHTML=waitBox?waitBox:v.status==='building'?'<p class="note">Still writing this version…</p>':groups.map(g=>`${g.k?`<div class="grp">${esc(g.k)}</div>`:''}<ul class="ings">${g.items.map(x=>{
     const key=(x.name_en||'').toLowerCase(),id='m'+cv+key.replace(/\W/g,''),m=amt[key]||'';
     return `<li><div class="nm"><div class="en">${esc(x.name_en)}</div><div class="ro">${esc(x.name_roman||'')}</div>${x.vague?'<span class="vague">andaze se</span>':''}</div><div class="q">${esc([x.qty,x.unit].filter(Boolean).join(' '))}</div>${x.vague?`<div class="hint"><span class="en">${esc(x.note_en||'')}</span><span class="ro">${esc(x.note_roman||'')}</span></div><label class="mine" for="${id}">My amount <input id="${id}" data-k="${esc(key)}" value="${esc(m)}" class="${m?'set':''}" placeholder="e.g. 1½ tsp"></label>`:''}</li>`}).join('')}</ul>`).join('');
-  $('steps').innerHTML=steps.map(s=>`<li>${stepHTML(s)}</li>`).join('')||'<li class="note">No steps yet.</li>';
+  $('steps').innerHTML=waitBox?'<li class="note">Coming once Gemini is available.</li>':steps.map(s=>`<li>${stepHTML(s)}</li>`).join('')||'<li class="note">No steps yet.</li>';
   const voices=versionSources(cv).filter(s=>s.media);
   $('srctools').innerHTML=voices.length>1?`<button type="button" class="playall" id="playall">${I.mic} Play all ${voices.length} <span>${mmss(voices.reduce((a,s)=>a+(s.seconds||0),0))}</span></button>`:'';
   const {items}=instrOf(cv);let total=0;
@@ -275,7 +277,7 @@ $('morebtn').addEventListener('click',()=>{const v=V();if(!v)return;const own=v.
   $('moreh').textContent=v.label||'This version';
   $('moreown').hidden=!own;$('morenot').hidden=own;
   $('morenot').textContent=`${nameOf(v.added_by)} added this version, so only ${nameOf(v.added_by)} can edit or delete it.`;
-  $('morere').hidden=!(v.kind==='fam'&&versionSources(v.id).length);
+  $('morere').hidden=!versionSources(v.id).length;
   delete $('morere').dataset.sure;$('morere').textContent='🔄 Rewrite from the voice notes & messages';
   const del=$('moredel');del.classList.remove('sure');del.textContent=D.versions.length>1?'🗑 Delete this version':'🗑 Delete this recipe';
   $('moredlg').showModal()});
@@ -310,7 +312,7 @@ const renderESrc=()=>{
     const canRep=s.kind!=='link';
     return `<div class="esrc" data-i="${i}"><div class="eh">${srcIcon(s)}<b>${lbl}</b>${r.rep?`<em>→ ${esc(r.rep.name||'new file')}</em>`:`<span>${esc(info)}</span>`}${canRep?`<label class="ebtn">${r.rep?'Change':'Replace'}<input type="file" data-srep accept="${FILEACC}" hidden></label>`:''}<button type="button" data-sdel aria-label="Remove ${lbl}">✕</button></div>${s.img&&!r.rep?`<img src="${esc(s.img)}" alt="">`:''}</div>`}).join('')+
   ENEW.map((n,j)=>n.file?`<div class="esrc new" data-n="${j}"><div class="eh"><b>New</b><em>${esc(n.file.name||'file')}</em><button type="button" data-ndel aria-label="Remove">✕</button></div></div>`
-    :`<div class="esrc new" data-n="${j}"><div class="eh"><b>New message</b><span></span><button type="button" data-ndel aria-label="Remove">✕</button></div><textarea data-ntext rows="3" placeholder="Paste or type the message">${esc(n.text)}</textarea></div>`).join('')||'<p class="note">Nothing here yet.</p>';
+    :`<div class="esrc new" data-n="${j}"><div class="eh"><b>${n.link?'New link':'New message'}</b><span></span><button type="button" data-ndel aria-label="Remove">✕</button></div><textarea data-ntext rows="${n.link?2:3}" placeholder="${n.link?'Paste the YouTube, Instagram, TikTok or website link':'Paste or type the message'}">${esc(n.text)}</textarea></div>`).join('')||'<p class="note">Nothing here yet.</p>';
   $('erewrow').hidden=!srcChanged()};
 $('esrc').addEventListener('input',e=>{const r=e.target.closest('[data-i]'),n=e.target.closest('[data-n]');
   if(e.target.matches('[data-stext]')&&r)ESRC[+r.dataset.i].text=e.target.value;
@@ -322,6 +324,7 @@ $('esrc').addEventListener('click',e=>{const r=e.target.closest('[data-i]'),n=e.
   else if(e.target.closest('[data-sundo]')&&r){ESRC[+r.dataset.i].del=false;renderESrc()}
   else if(e.target.closest('[data-ndel]')&&n){ENEW.splice(+n.dataset.n,1);renderESrc()}});
 $('eaddf').addEventListener('change',e=>{for(const f of e.target.files)ENEW.push({file:f,text:''});e.target.value='';renderESrc()});
+$('eaddl').addEventListener('click',()=>{ENEW.push({file:null,text:'',link:true});renderESrc();$('esrc').querySelector('.esrc.new:last-child textarea')?.focus()});
 $('eaddm').addEventListener('click',()=>{ENEW.push({file:null,text:''});renderESrc();$('esrc').querySelector('.esrc.new:last-child textarea')?.focus()});
 const addToVersion=async(vid,{files=[],texts=[]},position=null)=>{const errs=[];
   if(texts.length){const r=await api(`version/${vid}/add`,{body:{position,items:texts.map(text=>({kind:'text',text}))}});errs.push(...(r.errors||[]))}
@@ -503,7 +506,7 @@ const renderGot=b=>{gotLast=b;
   document.querySelectorAll('#gotpills [data-w]').forEach(p=>p.classList.toggle('on',p.dataset.w===(b.whose||'')));
   if(b.whose&&![...document.querySelectorAll('#gotpills [data-w]')].some(p=>p.dataset.w===b.whose))$('gotother').value=b.whose;
   $('gotleft').textContent='';
-  $('gotres').innerHTML=b.status==='done'?[...(b.result?.versions||[]).map(v=>`<a class="gres" href="#r/${esc(v.slug)}/${v.id}"><b>${esc(v.title)}</b><span>${v.new_dish?'New recipe':'New version'} · ${esc(v.label)}</span></a>`),
+  $('gotres').innerHTML=b.status==='done'?[...(b.result?.versions||[]).map(v=>`<a class="gres" href="#r/${esc(v.slug)}/${v.id}"><b>${esc(v.title)}</b><span>${v.waiting?'Saved · ingredients & steps come once Gemini is available':(v.new_dish?'New recipe':'New version')+' · '+esc(v.label)}</span></a>`),
       ...(b.result?.duplicates||[]).map(v=>`<div class="gres"><b>${esc(v.title)}</b><span>Already in Recipe Box, saved to your list</span></div>`),
       b.result?.skipped?`<p class="note">Skipped ${b.result.skipped} item(s) that didn't look like cooking.</p>`:''].join('')||'<p class="note">Nothing in there looked like a recipe.</p>'
     :b.status==='error'?`<div class="gnext" style="background:light-dark(#fdecea,#3a1d1a)"><b>⚠️ ${esc(b.error||'Something went wrong.')}</b><span>Nothing is lost. Fix it above if needed (remove an item that won’t work), then try again.</span></div><div class="gerr"><button type="button" class="okbtn" data-gretry>Try again</button><button type="button" class="ghostb" data-gdis>Remove all of this</button></div>`:'';
@@ -551,9 +554,21 @@ $('gotpaste').addEventListener('click',async()=>{let t='';
   if(t&&t.trim()){await addGotText(t);return}
   // no clipboard access (or nothing copied): let them paste by hand
   $('gotbox').hidden=false;$('gottext').value='';$('gottext').focus();toast('Long-press the box and choose Paste')});
-$('gottype').addEventListener('click',()=>{$('gotbox').hidden=false;$('gottext').focus()});
+let gotMode='text';
+const openGotBox=mode=>{gotMode=mode;$('gotbox').hidden=false;
+  $('gottext').placeholder=mode==='link'?'Paste a YouTube, Instagram, TikTok or website link':'Paste or type the message here';
+  $('gottext').rows=mode==='link'?2:4;$('gottextok').textContent=mode==='link'?'Add link':'Add message';$('gottext').focus()};
+$('gottype').addEventListener('click',()=>openGotBox('text'));
+$('gotlink').addEventListener('click',async()=>{let t='';try{t=(await navigator.clipboard.readText()||'').trim()}catch(e){}
+  const urls=t.match(/https?:\/\/\S+/g);
+  if(urls){try{await uploadAll({link:urls.join('\n')},gotId);refreshGot();toast(urls.length>1?`${urls.length} links added`:'Link added')}catch(e){oops(e)}return}
+  openGotBox('link')});
 $('gottextx').addEventListener('click',()=>{$('gotbox').hidden=true;$('gottext').value=''});
-$('gottextok').addEventListener('click',async()=>{if(await addGotText($('gottext').value)){$('gottext').value='';$('gotbox').hidden=true}});
+$('gottextok').addEventListener('click',async()=>{const v=$('gottext').value;
+  if(gotMode==='link'){const urls=v.match(/https?:\/\/\S+/g)||(/^[\w-]+(\.[\w-]+)+\/\S*$/.test(v.trim())?['https://'+v.trim()]:null);
+    if(!urls)return toast('That doesn’t look like a link');
+    try{await uploadAll({link:urls.join('\n')},gotId);refreshGot();toast('Link added');$('gottext').value='';$('gotbox').hidden=true}catch(e){oops(e)}return}
+  if(await addGotText(v)){$('gottext').value='';$('gotbox').hidden=true}});
 $('gotadd').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;
   try{await uploadAll({files},gotId);refreshGot()}catch(err){oops(err)}});
 

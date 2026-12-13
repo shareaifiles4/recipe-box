@@ -8,9 +8,9 @@ import { send, redirect, readJson, readRaw, readMultipart, guessMime, kindForMim
 import { putObject, signedGetUrl, signedPutUrl, deleteObject } from '../lib/storage.js';
 import { extractSource } from '../lib/extract.js';
 import { testPush } from '../lib/push.js';
-import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, BATCH_MINUTES } from '../lib/pipeline.js';
+import { openBatch, addSources, extractPending, finalizeBatch, finalizeExpired, composeVersion, retryWaiting, retryVersion, aiLater, BATCH_MINUTES } from '../lib/pipeline.js';
 
-export const APP_VERSION = '1.02';
+export const APP_VERSION = '1.03';
 const bg = p => { const safe = p.catch(e => console.error('background job failed:', e)); try { waitUntil(safe); } catch {} return safe; };
 const fail = (status, message) => Object.assign(new Error(message), { status });
 
@@ -30,7 +30,7 @@ export default async function handler(req, res) {
     if (route === 'logout') return redirect(res, '/', { 'Set-Cookie': 'rb=; Path=/; Max-Age=0' });
     if (route === 'cron') {
       if (process.env.CRON_SECRET && req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) throw fail(401, 'no');
-      return send(res, 200, { finalized: await finalizeExpired() });
+      return send(res, 200, { finalized: await finalizeExpired(), retried: await retryWaiting(10) });
     }
     if (route === 'admin/person' && M === 'POST') return await addPerson(req, res);
     if (route === 'push/key') return send(res, 200, { key: process.env.VAPID_PUBLIC_KEY || null });
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     const me = await personFromRequest(req);
     if (!me) throw fail(401, 'Not signed in');
 
-    if (route === 'state' && M === 'GET') { bg(finalizeExpired()); return send(res, 200, await state(me)); }
+    if (route === 'state' && M === 'GET') { bg(finalizeExpired().then(() => retryWaiting())); return send(res, 200, await state(me)); }
     if (parts[0] === 'dish' && M === 'GET') return send(res, 200, await dish(me, decodeURIComponent(parts[1] || '')));
 
     if (route === 'upload-url' && M === 'POST') {
@@ -302,6 +302,10 @@ async function editVersion(req, res, me, vid, action, sub = []) {
   }
   if (action === 'rebuild') {
     if (!(await q1(`SELECT 1 FROM sources WHERE version_id=$1 AND status='done'`, [vid]))) throw fail(400, 'This version has nothing left to write it from.');
+    if (v.status === 'waiting' || v.status === 'error') {
+      try { await retryVersion(vid); } catch (e) { throw fail(aiLater(e) ? 503 : 500, e.message); }
+      return send(res, 200, { ok: true });
+    }
     await composeVersion(vid); return send(res, 200, { ok: true });
   }
   if (action === 'source') {

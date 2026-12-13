@@ -154,9 +154,9 @@ body.hm #addbtn{display:none}
   #v-home .rc.press{transform:scale(.97)}
   #v-home .rc:hover{transform:none}
   #v-home .rc:active{background:var(--soft)}
-  #v-home .rc .dish{height:80px;margin:-2px -2px 6px}
-  #v-home .rc .dish svg{height:80px}
-  #v-home .rc .dish img{height:80px!important}
+  #v-home .rc .dish{height:124px;margin:-2px -2px 8px}
+  #v-home .rc .dish svg{height:110px}
+  #v-home .rc .dish img{height:124px!important}
   #v-home .rc h3{font-size:17px;padding-right:0;line-height:1.15}
   #v-home .rc .vers{font-size:13px}
   #v-home .heart{top:8px;right:8px;width:40px;height:40px}
@@ -667,6 +667,7 @@ body.gv{background:light-dark(#f3ede2,#0e0c09)}
 .gtxtrow{display:flex;gap:8px;flex-wrap:wrap}
 button.gaddmore{background:none;color:var(--ink);font-size:16px}
 #gotbox[hidden]{display:none}
+#gotopen{display:grid;gap:12px}#gotopen[hidden]{display:none}
 #gottext{width:100%;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
 #gotpush{min-height:48px;border-radius:14px;border:0;background:var(--soft);font-weight:700}
 .gres{display:grid;gap:2px;padding:14px 16px;border-radius:16px;background:var(--soft);text-decoration:none;color:var(--ink)}
@@ -699,9 +700,9 @@ button.gaddmore{background:none;color:var(--ink);font-size:16px}
   <div class="ghd"><b id="gotname">Got it</b><span id="gotsum"></span></div>
   <div class="gbody">
     <div id="gotlist"></div>
-    <div id="gotopen" style="display:grid;gap:12px">
-      <div class="gnext"><b>Next one?</b><span>Go back to WhatsApp and share the next voice note, photo or video the same way. It lands here. For <b>text messages</b>: long-press them in WhatsApp → <b>Copy</b>, then tap <b>Paste copied message</b> below. Tap <b>Done</b> when everything is in.</span></div>
-      <div class="gtxtrow"><button type="button" class="gaddmore" id="gotpaste">📋 Paste copied message</button><button type="button" class="gaddmore" id="gottype">✏️ Type a message</button></div>
+    <div id="gotopen">
+      <div class="gnext"><b>Next one?</b><span>Go back to WhatsApp and share the next voice note, photo or video the same way. It lands here. For <b>text messages</b>: long-press them in WhatsApp → <b>Copy</b>, then tap <b>Paste copied message</b> below. For a <b>YouTube, Instagram or TikTok</b> video, share it to Recipe Box from that app, or copy its link and tap <b>Add a link</b>. Tap <b>Done</b> when everything is in.</span></div>
+      <div class="gtxtrow"><button type="button" class="gaddmore" id="gotpaste">📋 Paste copied message</button><button type="button" class="gaddmore" id="gottype">✏️ Type a message</button><button type="button" class="gaddmore" id="gotlink">🔗 Add a link</button></div>
       <div id="gotbox" hidden><textarea id="gottext" rows="4" placeholder="Paste or type the message here"></textarea><div class="gerr" style="justify-content:flex-end;margin-top:8px"><button type="button" class="ghostb" id="gottextx">Cancel</button><button type="button" class="okbtn" id="gottextok">Add message</button></div></div>
       <label class="gaddmore">📎 Add voice note or photo from this phone<input type="file" id="gotadd" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a"></label><p class="note" id="gotleft"></p></div>
     <div id="gotwhose"><label>Whose recipe is it? (optional)</label>
@@ -780,6 +781,7 @@ button.gaddmore{background:none;color:var(--ink);font-size:16px}
     <div class="eaddrow">
       <label class="eadd">+ Voice note or photo<input type="file" id="eaddf" multiple accept="audio/*,video/*,image/*,application/pdf,.opus,.ogg,.m4a" hidden></label>
       <button type="button" class="eadd" id="eaddm">+ Message</button>
+      <button type="button" class="eadd" id="eaddl" style="grid-column:1/-1">+ Link (YouTube, Instagram, website)</button>
     </div>
     <label class="erew" id="erewrow" hidden><input type="checkbox" id="erew" checked><span>Rewrite ingredients and steps from the updated sources <small>(replaces changes you make to them below)</small></span></label>
     <h2>Recipe</h2>
