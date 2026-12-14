@@ -13,7 +13,8 @@
     "add-person": "node scripts/add-person.mjs",
     "remove-person": "node scripts/remove-person.mjs",
     "vapid": "node scripts/vapid.mjs",
-    "test": "node --test --test-force-exit test/*.test.mjs"
+    "test": "node --test --test-force-exit test/*.test.mjs",
+    "models": "node scripts/models.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1000.0",
